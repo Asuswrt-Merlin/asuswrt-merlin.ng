@@ -12232,6 +12232,7 @@ ftpServerTree_cgi(webs_t wp, char_t *urlPrefix, char_t *webDir, int arg,
 	else
 		websWrite(wp,buf);
 
+	free(buf);
 	return 0;
 }
 
