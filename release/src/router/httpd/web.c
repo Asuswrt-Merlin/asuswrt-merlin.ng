@@ -29709,6 +29709,7 @@ struct mime_handler mime_handlers[] =
     { "get_diag_avg_data.cgi", "text/html", no_cache, do_html_post_and_get, do_get_diag_avg_data, do_auth },
     { "get_diag_active_client.cgi", "text/html", no_cache, do_html_post_and_get, do_get_diag_active_client, do_auth },
     { "get_diag_content_data.cgi", "text/html", no_cache, do_html_post_and_get, do_get_diag_content_data, do_auth },
+    { "get_diag_raw_data.cgi", "text/html", no_cache, do_html_post_and_get, do_get_diag_raw_data, do_auth },
     { "get_diag_eth_traffic_data.cgi", "text/html", no_cache, do_html_post_and_get, do_get_diag_eth_traffic_data, do_auth },
 	{ "get_diag_latest_content_data.cgi", "text/html", no_cache, do_html_post_and_get, do_get_diag_latest_content_data, do_auth },
 #endif
