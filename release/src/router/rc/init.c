@@ -28511,8 +28511,12 @@ void reconfig_manual_wan_ifnames(void) {
 							    !nvram_match("switch_wantag", "none")) {
 								int wan_vid = nvram_get_int("switch_wan0tagid");
 								if (wan_vid) {
+#if defined(IPVLAN3) && (defined(RTCONFIG_MSWAN_GENERIC) || defined(RTCONFIG_HINET_MESH_BRIDGE))
+									add_wan_phy(nvram_safe_get("switch_wantag_ifname"));
+#else
 									snprintf(wan1_ifname, sizeof(wan1_ifname), "%s.v0", nvram_safe_get("wan_ifname"));
 									add_wan_phy(wan1_ifname);
+#endif
 								}
 								else
 									add_wan_phy(nvram_safe_get("wan_ifname"));
