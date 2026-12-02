@@ -123,6 +123,8 @@ int printbuf_memset(struct printbuf *pb, int offset, int charvalue, int len)
 			return -1;
 	}
 
+	if (pb->bpos < offset)
+		memset(pb->buf + pb->bpos, '\0', offset - pb->bpos);
 	memset(pb->buf + offset, charvalue, len);
 	if (pb->bpos < size_needed)
 		pb->bpos = size_needed;
@@ -186,15 +188,15 @@ int sprintbuf(struct printbuf *p, const char *msg, ...)
      with vasprintf.  Note: some implementation of vsnprintf return -1
      if output is truncated whereas some return the number of bytes that
      would have been written - this code handles both cases. */
-  if(size == -1 || size > 127) {
+  if(size < 0 || size > 127) {
     va_start(ap, msg);
     if((size = vasprintf(&t, msg, ap)) < 0) { va_end(ap); return -1; }
     va_end(ap);
-    printbuf_memappend(p, t, size);
+    size = printbuf_memappend(p, t, size);
     free(t);
     return size;
   } else {
-    printbuf_memappend(p, buf, size);
+    size = printbuf_memappend(p, buf, size);
     return size;
   }
 }
