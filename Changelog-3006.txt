@@ -17,8 +17,8 @@ Asuswrt-Merlin 3006.xxx Changelog
   - UPDATED: Merged with GPL 102_40771 for the GT-BE19000AI.
   - UPDATED: Merged with GPL 102_40585 for other wifi 7 models.
   - UPDATED: Merged with GPL 102_37900 for Wifi 6 models.
-  - UPDATED: OpenSSL to 3.5.9.
-  - UPDATED: OpenVPN to 2.7.9.
+  - UPDATED: OpenSSL to 3.5.10.
+  - UPDATED: OpenVPN to 2.7.10.
   - UPDATED: haveged to 1.9.27.
   - UPDATED: Tor to 0.4.9.17
   - UPDATED: zlib to 1.3.2 (ported from 388_25817)
