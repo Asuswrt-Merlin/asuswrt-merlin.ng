@@ -12,6 +12,8 @@ Asuswrt-Merlin 3006.xxx Changelog
           the previous build/merge scripts, as well
           as new Docker containers used to compile the firmware
 
+  - NOTE: Asuswrt-Merlin are now PGP-signed.
+
   - NEW: Option to have the WAN LED still turn on red when LEDs
          are disabled (for models supporting dual coloured
          WAN LED). The settings is on the System page.
@@ -83,6 +85,12 @@ Asuswrt-Merlin 3006.xxx Changelog
   - FIXED: Wifi LEDs would turn back on when the lan service was
            restarted.  Now re-disable them afterward. (Wifi 6)
   - FIXED: VLAN IPTV support on RT-BE92U (patch from Asus)
+  - FIXED: Webui injection through malicious DHCP hostname
+           (Wentian Zong)
+  - FIXED: Various issues and CVEs affecting wget 1.25 (backported
+           from upstream wget repo by Wentian Zong)
+  - FIXED: Various dnsmasq issues, many related to DNSSEC.
+           Backported fixes from upstream.
 
 
 3006.102.9 (23-Sept-2026)
