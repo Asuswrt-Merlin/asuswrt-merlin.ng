@@ -12,7 +12,7 @@ Asuswrt-Merlin 3006.xxx Changelog
           the previous build/merge scripts, as well
           as new Docker containers used to compile the firmware
 
-  - NOTE: Asuswrt-Merlin are now PGP-signed.
+  - NOTE: Asuswrt-Merlin releases are now PGP-signed.
 
   - NEW: Option to have the WAN LED still turn on red when LEDs
          are disabled (for models supporting dual coloured
