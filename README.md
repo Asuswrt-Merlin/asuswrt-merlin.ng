@@ -21,6 +21,8 @@ https://www.asuswrt-merlin.net/download
 ### Documentation
 https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng/wiki/Supported-Devices
 
+### OpenPGP Release Signing Key
+https://github.com/RMerl.gpg
 
 ### Technical support
 Please visit the forums at [SNBForums](https://www.snbforums.com/forums/asuswrt-merlin.42/).
