@@ -753,8 +753,16 @@ renew(void)
 
 	if (nvram_get_int(strcat_r(wanprefix, "dnsenable_x", tmp))) {
 		/* ex: android phone, the gateway is the DNS server. */
-		if ((value = getenv("dns") ? : getenv("router")))
-			changed += nvram_set_check(strcat_r(prefix, "dns", tmp), trim_r(value));
+		if ((value = getenv("dns") ? : getenv("router"))) {
+			char *trimmed = trim_r(value);
+			if (unit >= 0 && !nvram_check(strcat_r(prefix, "dns", tmp), trimmed)) {
+				del_wan_dns_routes(ifunit);
+				changed += nvram_set_check(strcat_r(prefix, "dns", tmp), trimmed);
+				add_wan_dns_routes(ifunit);
+			} else {
+				changed += nvram_set_check(strcat_r(prefix, "dns", tmp), trimmed);
+			}
+		}
 #ifdef DHCP_RFC3397
 		if ((value = getenv("search")) && *value) {
 			char *domain, *result;

@@ -1627,6 +1627,10 @@ int switch_backup_line(int wan_unit, int restart_other)
 	_dprintf("%s: switch to WAN %d\n", __FUNCTION__, wan_unit);
 
 	set_wan_primary_ifunit(wan_unit);
+	for (unit = WAN_UNIT_FIRST; unit < WAN_UNIT_MAX; ++unit) {
+		if (unit != wan_unit)
+			del_wan_dns_routes(unit);
+	}
 	wan_up(wan_ifname);
 #ifdef RTCONFIG_MULTISERVICE_WAN
 	if (nvram_match("switch_wantag", "none")) {
@@ -3787,6 +3791,11 @@ int switch_wan_line(const int wan_unit, const int restart_other){
 			file_unlock(lock);
 	}
 #endif
+
+	for (unit = WAN_UNIT_FIRST; unit < WAN_UNIT_MAX; ++unit) {
+		if (unit != wan_unit)
+			del_wan_dns_routes(unit);
+	}
 
 	// TODO: don't know if it's necessary?
 	// clean or restart the other line.

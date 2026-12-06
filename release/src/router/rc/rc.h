@@ -1642,6 +1642,8 @@ extern void stop_wan(void);
 extern int add_multi_routes(int check_link, int wan_unit);
 extern int add_routes(char *prefix, char *var, char *ifname);
 extern int del_routes(char *prefix, char *var, char *ifname);
+extern void add_wan_dns_routes(int wan_unit);
+extern void del_wan_dns_routes(int wan_unit);
 extern int discover_pppoe(const char *target_ifnames, char *pppoe_mac);
 #if defined(RTCONFIG_AUTO_WANPORT) && !defined(RTCONFIG_BCM_MFG)
 extern int is_auto_wanport_enabled();

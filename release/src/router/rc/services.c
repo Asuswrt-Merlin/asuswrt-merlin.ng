@@ -18287,12 +18287,15 @@ check_ddr_done:
 
 			_dprintf("%s: wan_dns: %d.\n", __FUNCTION__, wan_unit);
 			snprintf(prefix, sizeof(prefix), "wan%d_", wan_unit);
+			del_wan_dns_routes(wan_unit);
 			if (nvram_get_int(strcat_r(prefix, "dnsenable_x", tmp))) {
 				nvram_set(strlcat_r(prefix, "dns", tmp, sizeof(tmp)), nvram_safe_get(strlcat_r(prefix, "dns_r", tmp2, sizeof(tmp2))));
 			} else {
 				get_userdns_r(prefix, tmp2, sizeof(tmp2));
 				nvram_set(strlcat_r(prefix, "dns", tmp, sizeof(tmp)), tmp2);
 			}
+			if (get_wan_state(wan_unit) == WAN_STATE_CONNECTED)
+				add_wan_dns_routes(wan_unit);
 			update_resolvconf();
 #ifdef RTCONFIG_MULTILAN_CFG
 			update_sdn_resolvconf();

@@ -688,6 +688,95 @@ del_wan_routes(char *wan_ifname)
 	return del_routes(prefix, "route", wan_ifname);
 }
 
+static void
+manip_wan_dns_routes(int wan_unit, int add)
+{
+	char tmp[100], prefix[sizeof("wanXXXXXXXXXX_")];
+	char wan_ifname[16], gateway[16], dns[PATH_MAX];
+	char word[100], *next;
+	in_addr_t addr, mask, gw_addr, lan_ip, lan_mask, word_addr;
+	int is_private_dns;
+
+	if (wan_unit < WAN_UNIT_FIRST)
+		return;
+
+	snprintf(prefix, sizeof(prefix), "wan%d_", wan_unit);
+	strlcpy(wan_ifname, nvram_safe_get(strcat_r(prefix, "gw_ifname", tmp)), sizeof(wan_ifname));
+	if (!*wan_ifname)
+		strlcpy(wan_ifname, get_wan_ifname(wan_unit), sizeof(wan_ifname));
+	if (!*wan_ifname)
+		return;
+
+	strlcpy(gateway, nvram_safe_get(strcat_r(prefix, "gateway", tmp)), sizeof(gateway));
+	gw_addr = inet_addr_(gateway);
+	if (gw_addr == INADDR_ANY)
+		gateway[0] = '\0';
+
+	addr = inet_addr_(nvram_safe_get(strcat_r(prefix, "ipaddr", tmp)));
+	mask = inet_addr_(nvram_safe_get(strcat_r(prefix, "netmask", tmp)));
+	lan_ip = inet_addr_(nvram_safe_get("lan_ipaddr"));
+	lan_mask = inet_addr_(nvram_safe_get("lan_netmask"));
+	nvram_safe_get_r(strcat_r(prefix, "dns", tmp), dns, sizeof(dns));
+
+	foreach(word, dns, next) {
+		word_addr = inet_addr_(word);
+		if (word_addr == INADDR_ANY)
+			continue;
+
+		is_private_dns = is_private_subnet(word) &&
+			strcmp(word, nvram_safe_get("wan0_ipaddr")) &&
+			strcmp(word, nvram_safe_get("wan1_ipaddr"));
+
+		// skip if is 1. WAN gateway, 2. in WAN subnet 3. in LAN subnet
+		if ((gw_addr != INADDR_ANY && word_addr == gw_addr) ||
+		    (mask != INADDR_ANY && (word_addr & mask) == (addr & mask)) ||
+		    (lan_mask != INADDR_ANY && (word_addr & lan_mask) == (lan_ip & lan_mask)) ||
+		    chk_inlan(word))
+			continue;
+
+		if (add) {
+			route_add(wan_ifname, is_private_dns ? 0 : 2, word,
+				*gateway ? gateway : NULL, "255.255.255.255");
+		} else {
+			if (route_exist(wan_ifname, is_private_dns ? 0 : 1, word,
+				*gateway ? gateway : "0.0.0.0", "255.255.255.255") == 1)
+				route_del(wan_ifname, is_private_dns ? 0 : 2, word,
+					*gateway ? gateway : NULL, "255.255.255.255");
+		}
+	}
+}
+
+void
+del_wan_dns_routes(int wan_unit)
+{
+	manip_wan_dns_routes(wan_unit, 0);
+}
+
+void
+add_wan_dns_routes(int wan_unit)
+{
+	if (wan_unit < WAN_UNIT_FIRST)
+		return;
+
+#ifdef RTCONFIG_DUALWAN
+	if (wan_unit < WAN_UNIT_MAX &&
+	    (nvram_match("wans_mode", "fo") || nvram_match("wans_mode", "fb"))) {
+		if (wan_unit != wan_primary_ifunit()) {
+			del_wan_dns_routes(wan_unit);
+			return;
+		} else {
+			int u;
+			for (u = WAN_UNIT_FIRST; u < WAN_UNIT_MAX; ++u) {
+				if (u != wan_unit)
+					del_wan_dns_routes(u);
+			}
+		}
+	}
+#endif
+
+	manip_wan_dns_routes(wan_unit, 1);
+}
+
 /*
  * (1) wan[x]_ipaddr_x/wan[x]_netmask_x/wan[x]_gateway_x/...:
  *    static ip or ip get from dhcp
@@ -3927,7 +4016,6 @@ wan_up(const char *pwan_ifname)
 	}
 #endif
 	in_addr_t addr, mask;
-	int is_private_dns = 0;
 	int i=0;
 	int first_ntp_sync = 0;
 
@@ -4156,20 +4244,7 @@ wan_up(const char *pwan_ifname)
 	}
 
 	/* add wan dns route via wan interface */
-	addr = inet_addr(nvram_safe_get(strcat_r(prefix, "ipaddr", tmp)));
-	mask = inet_addr(nvram_safe_get(strcat_r(prefix, "netmask", tmp)));
-	nvram_safe_get_r(strcat_r(prefix, "dns", tmp), dns, sizeof(dns));
-	foreach(word, dns, next) {
-		is_private_dns = is_private_subnet(word) && strcmp(word, nvram_safe_get("wan0_ipaddr")) && strcmp(word, nvram_safe_get("wan1_ipaddr"));
-		// skip if is 1. WAN gateway, 2. in WAN subnet 3. in LAN subnet
-		if ((inet_addr(word) != inet_addr(gateway)) &&
-			(inet_addr(word) & mask) != (addr & mask) && 
-			((inet_addr(word) & inet_addr(nvram_safe_get("lan_netmask")))
-				!= (inet_addr(nvram_safe_get("lan_ipaddr")) & inet_addr(nvram_safe_get("lan_netmask")))) &&
-			!chk_inlan(word)
-		)
-			route_add(wan_ifname, is_private_dns?0:2, word, gateway, "255.255.255.255");
-	}
+	add_wan_dns_routes(wan_unit);
 #if (defined(RTAX82_XD6) || defined(RTAX82_XD6S) || defined(XD6_V2) || defined(ET12))
 NOIP:
 #endif
@@ -4820,6 +4895,7 @@ wan_down(char *wan_ifname)
 
 	/* Remove interface dependent static routes */
 	del_wan_routes(wan_ifname);
+	del_wan_dns_routes(wan_unit);
 
 	switch (wan_proto) {
 	case WAN_STATIC:
