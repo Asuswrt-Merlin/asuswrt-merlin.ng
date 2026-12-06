@@ -347,7 +347,7 @@ void _start_sdn_stubby(const MTLAN_T *pmtl, char *config_file, const size_t path
 		NULL,				/* -l */
 		NULL
 	};
-	int index = 4;
+	int index = 3;
 	FILE *fp;
 	char *nv, *nvp, *b;
 	char *server, *tlsport, *hostname, *spkipin, *digest;
