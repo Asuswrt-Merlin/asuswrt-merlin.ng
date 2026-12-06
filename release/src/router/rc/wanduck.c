@@ -24,6 +24,8 @@
 #include <qca.h>
 #endif
 #include <limits.h>		//PATH_MAX, LONG_MIN, LONG_MAX
+#include <poll.h>
+#include <stdint.h>
 
 //#define DETECT_INTERNET_MORE
 #define NO_IOS_DETECT_INTERNET
@@ -477,6 +479,414 @@ static void wan_led_control(int sig) {
 #endif // RTCONFIG_HND_ROUTER_AX
 }
 
+#ifdef RTCONFIG_DUALWAN
+#define WAN_PROBE_TABLE		"250"
+#define WAN_PROBE_RULE_PREF	"55"
+
+static int run_ip_quiet(char *const argv[])
+{
+	return _eval(argv, NULL, 0, NULL);
+}
+
+static void backup_probe_route_teardown(void)
+{
+	char *del_rule_argv[] = { "ip", "rule", "del", "pref", WAN_PROBE_RULE_PREF, NULL };
+	char *flush_tbl_argv[] = { "ip", "route", "flush", "table", WAN_PROBE_TABLE, NULL };
+	int tries = 0;
+
+	while (tries++ < 8 && run_ip_quiet(del_rule_argv) == 0)
+		;
+	run_ip_quiet(flush_tbl_argv);
+}
+
+static int netmask_to_prefixlen(in_addr_t mask)
+{
+	uint32_t m = ntohl(mask);
+	uint32_t inv;
+	int plen = 0;
+
+	if (m == 0 || m == 0xffffffffU)
+		return -1;
+	inv = ~m;
+	if ((inv & (inv + 1)) != 0)
+		return -1;
+	while (m & 0x80000000U) {
+		plen++;
+		m <<= 1;
+	}
+	return plen;
+}
+
+static int backup_probe_route_setup(int wan_unit, char *wan_ifname, size_t ifname_len, char *wan_ip, size_t ip_len)
+{
+	char wan_prefix[16], tmp[64];
+	char wan_mask[16], wan_gw[16], net_str[INET_ADDRSTRLEN], cidr[32];
+	struct in_addr ip_addr, mask_addr, gw_addr, net_addr;
+	int plen = -1;
+
+	if (!wan_ifname || ifname_len == 0 || !wan_ip || ip_len == 0)
+		return -1;
+
+	snprintf(wan_prefix, sizeof(wan_prefix), "wan%d_", wan_unit);
+	strlcpy(wan_ifname, get_wan_ifname(wan_unit), ifname_len);
+	strlcpy(wan_ip, nvram_safe_get(strcat_r(wan_prefix, "ipaddr", tmp)), ip_len);
+	strlcpy(wan_mask, nvram_safe_get(strcat_r(wan_prefix, "netmask", tmp)), sizeof(wan_mask));
+	strlcpy(wan_gw, nvram_safe_get(strcat_r(wan_prefix, "gateway", tmp)), sizeof(wan_gw));
+
+	if (wan_ifname[0] == '\0' || strlen(wan_ifname) >= IFNAMSIZ)
+		return -1;
+	if (inet_pton(AF_INET, wan_ip, &ip_addr) != 1 || ip_addr.s_addr == INADDR_ANY)
+		return -1;
+
+	backup_probe_route_teardown();
+
+	if (inet_pton(AF_INET, wan_mask, &mask_addr) == 1) {
+		plen = netmask_to_prefixlen(mask_addr.s_addr);
+		if (plen > 0) {
+			net_addr.s_addr = ip_addr.s_addr & mask_addr.s_addr;
+			if (inet_ntop(AF_INET, &net_addr, net_str, sizeof(net_str))) {
+				snprintf(cidr, sizeof(cidr), "%s/%d", net_str, plen);
+				{
+					char *sub_argv[] = {
+						"ip", "route", "replace", cidr, "dev", wan_ifname,
+						"proto", "kernel", "scope", "link", "src", wan_ip,
+						"table", WAN_PROBE_TABLE, NULL
+					};
+					run_ip_quiet(sub_argv);
+				}
+			}
+		}
+	}
+
+	if (inet_pton(AF_INET, wan_gw, &gw_addr) == 1 &&
+	    gw_addr.s_addr != INADDR_ANY && gw_addr.s_addr != ip_addr.s_addr) {
+		if (plen <= 0 || (gw_addr.s_addr & mask_addr.s_addr) != (ip_addr.s_addr & mask_addr.s_addr)) {
+			char *gw_argv[] = {
+				"ip", "route", "replace", wan_gw, "dev", wan_ifname,
+				"scope", "link", "src", wan_ip, "table", WAN_PROBE_TABLE, NULL
+			};
+			run_ip_quiet(gw_argv);
+		}
+		{
+			char *def_argv[] = {
+				"ip", "route", "replace", "default", "via", wan_gw,
+				"dev", wan_ifname, "src", wan_ip, "table", WAN_PROBE_TABLE, NULL
+			};
+			if (run_ip_quiet(def_argv) != 0) {
+				backup_probe_route_teardown();
+				return -1;
+			}
+		}
+	} else {
+		char *def_argv[] = {
+			"ip", "route", "replace", "default", "dev", wan_ifname,
+			"src", wan_ip, "table", WAN_PROBE_TABLE, NULL
+		};
+		if (run_ip_quiet(def_argv) != 0) {
+			backup_probe_route_teardown();
+			return -1;
+		}
+	}
+
+	{
+		char *rule_argv[] = {
+			"ip", "rule", "add", "pref", WAN_PROBE_RULE_PREF,
+			"iif", "lo", "from", wan_ip, "table", WAN_PROBE_TABLE, NULL
+		};
+		if (run_ip_quiet(rule_argv) != 0) {
+			backup_probe_route_teardown();
+			return -1;
+		}
+	}
+
+	return 0;
+}
+
+static size_t dns_skip_name(const unsigned char *buf, size_t len, size_t pos)
+{
+	while (pos < len) {
+		unsigned char c = buf[pos];
+		if (c == 0)
+			return pos + 1;
+		if ((c & 0xC0) == 0xC0)
+			return (pos + 2 <= len) ? (pos + 2) : 0;
+		if ((c & 0xC0) != 0)
+			return 0;
+		pos += 1 + (size_t)c;
+	}
+	return 0;
+}
+
+static size_t dns_encode_query(unsigned char *buf, size_t buf_len, uint16_t txid, const char *host)
+{
+	size_t pos = 12;
+	const char *p;
+
+	if (!buf || !host || !*host || buf_len < 12 + 2 + 4)
+		return 0;
+
+	memset(buf, 0, 12);
+	buf[0] = (unsigned char)(txid >> 8);
+	buf[1] = (unsigned char)(txid & 0xff);
+	buf[2] = 0x01; /* RD = 1 */
+	buf[5] = 0x01; /* QDCOUNT = 1 */
+
+	p = host;
+	while (*p) {
+		const char *dot = strchr(p, '.');
+		size_t lab_len = dot ? (size_t)(dot - p) : strlen(p);
+
+		if (lab_len == 0 || lab_len > 63)
+			return 0;
+		if ((pos - 12) + 1 + lab_len + 1 > 255)
+			return 0;
+		if (pos + 1 + lab_len + 1 + 4 > buf_len)
+			return 0;
+
+		buf[pos++] = (unsigned char)lab_len;
+		memcpy(buf + pos, p, lab_len);
+		pos += lab_len;
+
+		if (!dot)
+			break;
+		p = dot + 1;
+	}
+
+	if (pos + 5 > buf_len)
+		return 0;
+
+	buf[pos++] = 0x00;
+	buf[pos++] = 0x00;
+	buf[pos++] = 0x01; /* QTYPE = A */
+	buf[pos++] = 0x00;
+	buf[pos++] = 0x01; /* QCLASS = IN */
+
+	return pos;
+}
+
+static int dns_parse_a_match(const unsigned char *buf, size_t len, uint16_t txid, const char *host, const char *content, int debug)
+{
+	uint16_t r_txid, qdcount, ancount, i;
+	size_t pos;
+	char word[64], *next;
+	char content_buf[PATH_MAX];
+	struct in_addr resolved_in, target_in, disallow_in;
+
+	if (!buf || len < 12)
+		return 0;
+
+	r_txid = (uint16_t)((buf[0] << 8) | buf[1]);
+	if (r_txid != txid)
+		return 0;
+
+	if (!(buf[2] & 0x80) || (buf[3] & 0x0f) != 0)
+		return 0;
+
+	qdcount = (uint16_t)((buf[4] << 8) | buf[5]);
+	ancount = (uint16_t)((buf[6] << 8) | buf[7]);
+	if (ancount == 0)
+		return 0;
+
+	pos = 12;
+	for (i = 0; i < qdcount; i++) {
+		pos = dns_skip_name(buf, len, pos);
+		if (pos == 0 || pos + 4 > len)
+			return 0;
+		pos += 4;
+	}
+
+	inet_pton(AF_INET, "10.0.0.1", &disallow_in);
+
+	for (i = 0; i < ancount; i++) {
+		uint16_t rtype, rclass, rdlength;
+
+		pos = dns_skip_name(buf, len, pos);
+		if (pos == 0 || pos + 10 > len)
+			return 0;
+
+		rtype = (uint16_t)((buf[pos] << 8) | buf[pos + 1]);
+		rclass = (uint16_t)((buf[pos + 2] << 8) | buf[pos + 3]);
+		rdlength = (uint16_t)((buf[pos + 8] << 8) | buf[pos + 9]);
+		pos += 10;
+
+		if (pos + rdlength > len)
+			return 0;
+
+		if (rtype == 1 && rclass == 1 && rdlength == 4) {
+			memcpy(&resolved_in.s_addr, buf + pos, 4);
+			if (debug) {
+				inet_ntop(AF_INET, &resolved_in, word, sizeof(word));
+				_dprintf("%s: %s %s %s\n", __FUNCTION__, "resolve", host ? host : "", word);
+			}
+			if (!content || *content == '\0')
+				return 1;
+			strlcpy(content_buf, content, sizeof(content_buf));
+			foreach(word, content_buf, next) {
+				if ((strcmp(word, "*") == 0 && resolved_in.s_addr != disallow_in.s_addr) ||
+				    (inet_pton(AF_INET, word, &target_in) == 1 && resolved_in.s_addr == target_in.s_addr))
+					return 1;
+			}
+		}
+
+		pos += rdlength;
+	}
+
+	return 0;
+}
+
+static int backup_dns_query_server(const char *wan_ifname, const char *wan_ip, const char *dns_server,
+	const char *host, const char *content, int timeout_ms, int debug)
+{
+	static uint16_t dns_txid_seq = 0;
+	struct sockaddr_in local_sa, remote_sa;
+	unsigned char qbuf[512], rbuf[1500];
+	size_t qlen;
+	uint16_t txid;
+	long deadline_s;
+	struct pollfd pfd;
+	int s, tries = 0, ret = 0;
+
+	memset(&local_sa, 0, sizeof(local_sa));
+	local_sa.sin_family = AF_INET;
+	if (inet_pton(AF_INET, wan_ip, &local_sa.sin_addr) != 1)
+		return 0;
+
+	memset(&remote_sa, 0, sizeof(remote_sa));
+	remote_sa.sin_family = AF_INET;
+	remote_sa.sin_port = htons(53);
+	if (inet_pton(AF_INET, dns_server, &remote_sa.sin_addr) != 1 || remote_sa.sin_addr.s_addr == INADDR_ANY)
+		return 0;
+
+	txid = (uint16_t)(((unsigned int)getpid() << 8) ^ (unsigned int)uptime() ^ (++dns_txid_seq));
+	if (txid == 0)
+		txid = 1;
+
+	qlen = dns_encode_query(qbuf, sizeof(qbuf), txid, host);
+	if (qlen == 0)
+		return 0;
+
+	s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, IPPROTO_UDP);
+	if (s < 0)
+		return 0;
+
+	if (setsockopt(s, SOL_SOCKET, SO_BINDTODEVICE, wan_ifname, strlen(wan_ifname) + 1) < 0)
+		goto out;
+	if (bind(s, (struct sockaddr *)&local_sa, sizeof(local_sa)) < 0)
+		goto out;
+	if (connect(s, (struct sockaddr *)&remote_sa, sizeof(remote_sa)) < 0)
+		goto out;
+	if (send(s, qbuf, qlen, 0) != (ssize_t)qlen)
+		goto out;
+
+	if (timeout_ms < 1)
+		timeout_ms = 1;
+	deadline_s = uptime() + (timeout_ms + 999) / 1000;
+
+	while (tries++ < 8) {
+		int wait_ms;
+		int pr;
+		ssize_t n;
+
+		if (tries == 1) {
+			wait_ms = timeout_ms;
+		} else {
+			long rem_s = deadline_s - uptime();
+			if (rem_s <= 0)
+				break;
+			wait_ms = (int)(rem_s * 1000L);
+			if (wait_ms > timeout_ms)
+				wait_ms = timeout_ms;
+		}
+
+		pfd.fd = s;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		pr = poll(&pfd, 1, wait_ms);
+		if (pr < 0) {
+			if (errno == EINTR)
+				continue;
+			break;
+		}
+		if (pr == 0)
+			break;
+		if (!(pfd.revents & POLLIN)) {
+			if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))
+				break;
+			continue;
+		}
+
+		n = recv(s, rbuf, sizeof(rbuf), MSG_DONTWAIT);
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			break;
+		}
+		if (n >= 2 && (uint16_t)((rbuf[0] << 8) | rbuf[1]) == txid) {
+			ret = dns_parse_a_match(rbuf, (size_t)n, txid, host, content, debug);
+			break;
+		}
+	}
+
+out:
+	close(s);
+	return ret;
+}
+
+static int do_backup_dns_detect(int wan_unit, const char *host, const char *content, int timeout, int debug)
+{
+	char nv[16], dns_buf[256], word[64], *next;
+	char wan_ifname[IFNAMSIZ], wan_ip[16];
+	struct in_addr tmp_addr;
+	int srv_count = 0, tried = 0, ret = 0;
+	long end_s;
+
+	if (timeout < 1)
+		timeout = 1;
+
+	snprintf(nv, sizeof(nv), "wan%d_dns", wan_unit);
+	nvram_safe_get_r(nv, dns_buf, sizeof(dns_buf));
+
+	foreach(word, dns_buf, next) {
+		if (inet_pton(AF_INET, word, &tmp_addr) == 1 && tmp_addr.s_addr != INADDR_ANY)
+			srv_count++;
+	}
+	if (srv_count == 0) {
+		_dprintf("dns server %s is error\n", dns_buf);
+		return 0;
+	}
+
+	if (backup_probe_route_setup(wan_unit, wan_ifname, sizeof(wan_ifname), wan_ip, sizeof(wan_ip)) < 0)
+		return 0;
+
+	end_s = uptime() + timeout;
+	foreach(word, dns_buf, next) {
+		long rem_s;
+		int left, per_srv_ms;
+
+		if (inet_pton(AF_INET, word, &tmp_addr) != 1 || tmp_addr.s_addr == INADDR_ANY)
+			continue;
+
+		rem_s = end_s - uptime();
+		if (rem_s <= 0)
+			break;
+
+		left = srv_count - tried;
+		per_srv_ms = (int)((rem_s * 1000L) / (left > 0 ? left : 1));
+		if (per_srv_ms < 1000)
+			per_srv_ms = 1000;
+		tried++;
+
+		if (backup_dns_query_server(wan_ifname, wan_ip, word, host, content, per_srv_ms, debug)) {
+			ret = 1;
+			break;
+		}
+	}
+
+	backup_probe_route_teardown();
+	return ret;
+}
+#endif
+
 static void safe_leave(int signo){
 	int i, ret;
 	char tmp[100] = "";
@@ -517,6 +927,10 @@ static void safe_leave(int signo){
 		eval("ebtables", "-t", "filter", "-F");
 		f_write_string("/proc/net/dnsmqctrl", "", 0, 0);
 	}
+#endif
+
+#ifdef RTCONFIG_DUALWAN
+	backup_probe_route_teardown();
 #endif
 
 	_dprintf("\n# Disable direct rule(exit wanduck)\n");
@@ -951,6 +1365,15 @@ int do_dns_detect(int wan_unit)
 	hints.ai_socktype = SOCK_STREAM;
 	timeout = nvram_get_int("dns_probe_timeout") ? : scan_interval-2;
 
+#ifdef RTCONFIG_DUALWAN
+	if (backup_det) {
+		ret = do_backup_dns_detect(wan_unit, host, content, timeout, debug);
+		if (debug)
+			_dprintf("%s: %s ret %d\n", __FUNCTION__, host, ret);
+		return ret;
+	}
+#endif
+
 	ret = -1;
 	if (pipe(pipefd) < 0)
 		goto error;
@@ -1009,31 +1432,6 @@ int do_dns_detect(int wan_unit)
 
 	getaddrinfo_jmpset = 1;
 	alarm(timeout);
-
-#ifdef RTCONFIG_DUALWAN
-	if (backup_det) {
-		// use first dns server of wanX_dns
-		struct in_addr dns_server;
-		struct sockaddr_in dns_server_sock;
-		char nv[16], wan_dns[16];
-		char *p;
-		snprintf(nv, sizeof(nv), "wan%d_dns", wan_unit);
-		nvram_safe_get_r(nv, wan_dns, sizeof(wan_dns));
-		p = strchr(wan_dns, ' ');
-		if (p) *p = '\0';
-		if (inet_pton(AF_INET, wan_dns, &dns_server) != 1) {
-			_dprintf("dns server %s is error\n", wan_dns);
-			goto dns_timeout;	// we're the forked child, must not return
-		}
-		dns_server_sock.sin_family = AF_INET;
-		dns_server_sock.sin_port = htons(53);
-		dns_server_sock.sin_addr = dns_server;
-		if (!(_res.options & RES_INIT))
-			res_init();
-		_res.nscount = 1;
-		_res.nsaddr_list[0] = dns_server_sock;
-	}
-#endif
 
 	ret = getaddrinfo(host, NULL, &hints, &res);
 	getaddrinfo_jmpset = 0;
@@ -1147,20 +1545,17 @@ int op_resolve(char *name, struct addrinfo **res) {
 int do_backup_ping_detect(int wan_unit)
 {
 	char target[128] = {0};
-	char wan_prefix[8] = {0};
-	char wan_ifname[16] = {0};
-	char wan_gateway[16] = {0};
+	char wan_ifname[IFNAMSIZ] = {0};
+	char wan_ip[16] = {0};
 	struct addrinfo *res, *p;
 	char addr[64] = {0};
 	const char* paddr = NULL;
 	FILE *fp;
 	char cmd[128];
-	int route = 0;
 	int count = 0;
 	int ret = 0;
 
 	strlcpy(target, nvram_safe_get("wandog_target"), sizeof(target));
-	snprintf(wan_prefix, sizeof(wan_prefix), "wan%d_", wan_unit);
 
 	if (op_resolve(target, &res) < 0)
 		return -1;
@@ -1175,14 +1570,11 @@ int do_backup_ping_detect(int wan_unit)
 	freeaddrinfo(res);
 
 	if (paddr) {
-		// add route
-		strlcpy(wan_ifname, get_wan_ifname(wan_unit), sizeof(wan_ifname));
-		strlcpy(wan_gateway, nvram_pf_safe_get(wan_prefix, "gateway"), sizeof(wan_gateway));
-		route = route_exist(wan_ifname, 0, addr, wan_gateway, "255.255.255.255");
-		if (route == 0)
-			route_add(wan_ifname, 0, addr, wan_gateway, "255.255.255.255");
+		if (backup_probe_route_setup(wan_unit, wan_ifname, sizeof(wan_ifname), wan_ip, sizeof(wan_ip)) < 0)
+			return 0;
+
 		//ping
-		snprintf(cmd, sizeof(cmd), "ping -c1 -w2 -s32 -Mdont -I %s '%s' 2>&1", wan_ifname, addr);
+		snprintf(cmd, sizeof(cmd), "ping -c1 -w2 -s32 -Mdont -I %s '%s' 2>&1", wan_ip, addr);
 		if ((fp = popen(cmd, "r")) != NULL) {
 			while (fgets(cmd, sizeof(cmd), fp) != NULL) {
 				if (sscanf(cmd, "%*s %*s transmitted, %d %*s received", &count) == 1) {
@@ -1194,9 +1586,8 @@ int do_backup_ping_detect(int wan_unit)
 			}
 			pclose(fp);
 		}
-		// del route
-		if (route == 0)
-			route_del(wan_ifname, 0, addr, wan_gateway, "255.255.255.255");
+
+		backup_probe_route_teardown();
 		return (ret);
 	}
 	return 0;
@@ -3535,6 +3926,10 @@ int wanduck_main(int argc, char *argv[]){
 	signal(SIGCHLD, chld_reap);
 	signal(SIGUSR1, get_network_nvram);
 	signal(SIGUSR2, wan_led_control);
+
+#ifdef RTCONFIG_DUALWAN
+	backup_probe_route_teardown();
+#endif
 
 	if(argc < 3){
 		http_servport = DFL_HTTP_SERV_PORT;
