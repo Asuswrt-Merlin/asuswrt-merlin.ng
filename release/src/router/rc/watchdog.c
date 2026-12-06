@@ -7796,6 +7796,10 @@ void ddns_check(void)
 	    !nvram_match("ddns_server_x", "CUSTOM") && !nvram_match("ddns_server_x", "WWW.ORAY.COM"))
 		return;
 
+	/* Nor with a hostname that start_ddns() rejects as invalid */
+	if (!nvram_match("ddns_hostname_x", "") && !is_valid_domainname(nvram_safe_get("ddns_hostname_x")))
+		return;
+
 #if defined(RTCONFIG_DUALWAN)
 	if (nvram_match("wans_mode", "lb")) {
 		int ddns_wan_unit = nvram_get_int("ddns_wan_unit");
