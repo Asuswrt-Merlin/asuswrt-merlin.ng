@@ -3081,6 +3081,10 @@ extern void dnsfilter6_dot_rules(FILE *fp);
 extern int start_ntpd(void);
 extern void stop_ntpd(void);
 extern int ntpd_synced_main(int argc, char *argv[]);
+#ifdef RTCONFIG_CHRONY
+extern int chrony_sync_main(int argc, char *argv[]);
+extern int chrony_running(void);
+#endif
 #endif
 
 // lan.c

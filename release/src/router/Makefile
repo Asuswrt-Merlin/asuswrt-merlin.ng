@@ -1913,6 +1913,7 @@ obj-$(RTCONFIG_SAMBASRV) += wsdd2
 obj-y += ethtool-6.2
 obj-$(RTCONFIG_NANO) += ncurses-6.3
 obj-$(RTCONFIG_NANO) += nano
+obj-$(RTCONFIG_CHRONY) += gmp-6.3.0 nettle-gmp libtasn1 gnutls chrony
 obj-$(RTCONFIG_OPENVPN) += ministun
 obj-$(RTCONFIG_DNSSEC) += $(if $(RTCONFIG_DNSSEC_OPENSSL),openssl,) $(if $(RTCONFIG_DNSSEC_NETTLE),nettle,)
 obj-$(RTCONFIG_SAMBA36X) += libiconv-1.14
@@ -9978,6 +9979,132 @@ nettle: nettle/stamp-h1
 	@$(SEP)
 	@$(MAKE) -C nettle $(PARALLEL_BUILD)
 	@$(MAKE) -C nettle install
+
+# chrony with NTS (RTCONFIG_CHRONY). Its crypto is linked statically into chronyd:
+# GnuTLS 3.8 needs nettle built against real GMP, so chrony gets its own nettle build
+# (nettle-gmp, from the same nettle source) and dnsmasq keeps its mini-gmp nettle untouched.
+# No host or toolchain pkg-config is used: every library location is given explicitly.
+# Stamps depend on the libraries only by order, so a rebuilt dependency directory does not
+# reconfigure everything after it; "make chrony-clean" starts the stack over.
+CHRONY_GMP = $(TOP)/gmp-6.3.0/staged
+CHRONY_NETTLE = $(TOP)/nettle-gmp/staged
+CHRONY_TASN1 = $(TOP)/libtasn1/staged
+CHRONY_GNUTLS = $(TOP)/gnutls/staged
+CHRONY_GNUTLS_LIBS = -L$(CHRONY_GNUTLS)/lib -lgnutls -L$(CHRONY_NETTLE)/lib -lhogweed -lnettle \
+	-L$(CHRONY_TASN1)/lib -ltasn1 -L$(CHRONY_GMP)/lib -lgmp -Wl,-Bstatic -latomic -Wl,-Bdynamic
+
+# A git checkout does not keep file times, so automake's rules would try to regenerate
+# configure, Makefile.in and the info manuals with tools the build host need not have:
+# the shipped files are used as they are.
+CHRONY_NOREGEN := ACLOCAL=true AUTOMAKE=true AUTOCONF=true AUTOHEADER=true MAKEINFO=true INFO_DEPS=
+
+gmp-6.3.0/stamp-h1:
+	cd gmp-6.3.0 && \
+	CFLAGS="-Os $(EXTRACFLAGS) -fPIC -ffunction-sections -fdata-sections" \
+	$(CONFIGURE) --prefix=$(CHRONY_GMP) --enable-static --disable-shared --disable-cxx
+	@touch $@
+
+gmp-6.3.0: gmp-6.3.0/stamp-h1
+	@$(SEP)
+	@$(MAKE) -C $@ $(CHRONY_NOREGEN) $(PARALLEL_BUILD) && $(MAKE) -C $@ $(CHRONY_NOREGEN) install
+
+nettle-gmp/stamp-h1: | gmp-6.3.0 $(if $(RTCONFIG_DNSSEC_NETTLE),nettle)
+	rm -rf nettle-gmp && cp -a nettle nettle-gmp && rm -f nettle-gmp/stamp-h1
+	-@[ ! -f nettle-gmp/Makefile ] || $(MAKE) -C nettle-gmp distclean
+	cd nettle-gmp && \
+	CPPFLAGS="-I$(CHRONY_GMP)/include" \
+	CFLAGS="-Os -Wall $(EXTRACFLAGS) -fPIC -ffunction-sections -fdata-sections" \
+	LDFLAGS="-L$(CHRONY_GMP)/lib -ffunction-sections -fdata-sections -Wl,--gc-sections -fPIC" \
+	$(CONFIGURE) --prefix=$(CHRONY_NETTLE) --libdir=$(CHRONY_NETTLE)/lib --disable-documentation \
+		--disable-shared --disable-fat --disable-openssl
+	@touch $@
+
+nettle-gmp: nettle-gmp/stamp-h1
+	@$(SEP)
+	@$(MAKE) -C $@ $(CHRONY_NOREGEN) $(PARALLEL_BUILD) && $(MAKE) -C $@ $(CHRONY_NOREGEN) install
+
+# Only the library is built and installed: libtasn1's tools and tests run on the build host
+libtasn1/stamp-h1:
+	cd libtasn1 && \
+	CFLAGS="-Os $(EXTRACFLAGS) -fPIC -ffunction-sections -fdata-sections" PKG_CONFIG=false \
+	$(CONFIGURE) --prefix=$(CHRONY_TASN1) --enable-static --disable-shared --disable-doc \
+		--disable-valgrind-tests
+	@touch $@
+
+libtasn1: libtasn1/stamp-h1
+	@$(SEP)
+	@$(MAKE) -C $@/lib $(CHRONY_NOREGEN) $(PARALLEL_BUILD) && $(MAKE) -C $@/lib $(CHRONY_NOREGEN) install
+
+# GnuTLS: TLS 1.3 client for NTS-KE only
+gnutls/stamp-h1: | nettle-gmp libtasn1
+	cd gnutls && \
+	CFLAGS="-Os $(EXTRACFLAGS) -ffunction-sections -fdata-sections" \
+	LDFLAGS="-Wl,--gc-sections" PKG_CONFIG=false \
+	GMP_CFLAGS="-I$(CHRONY_GMP)/include" GMP_LIBS="-L$(CHRONY_GMP)/lib -lgmp" \
+	NETTLE_CFLAGS="-I$(CHRONY_NETTLE)/include" NETTLE_LIBS="-L$(CHRONY_NETTLE)/lib -lnettle" \
+	HOGWEED_CFLAGS="-I$(CHRONY_NETTLE)/include" HOGWEED_LIBS="-L$(CHRONY_NETTLE)/lib -lhogweed -L$(CHRONY_GMP)/lib -lgmp" \
+	LIBTASN1_CFLAGS="-I$(CHRONY_TASN1)/include" LIBTASN1_LIBS="-L$(CHRONY_TASN1)/lib -ltasn1" \
+	$(CONFIGURE) --prefix=$(CHRONY_GNUTLS) --enable-static --disable-shared \
+		--with-included-unistring --without-p11-kit --without-idn --without-zlib --without-brotli \
+		--without-zstd --without-tpm --without-tpm2 --without-leancrypto --disable-tools --disable-doc \
+		--disable-tests --disable-cxx --disable-nls --disable-libdane --disable-openssl-compatibility \
+		--disable-srp-authentication --disable-psk-authentication --disable-anon-authentication \
+		--disable-ssl3-support --disable-ssl2-support --disable-dtls-srtp-support \
+		--disable-gost --disable-ocsp --disable-tls11-support \
+		--with-system-priority-file=/etc/gnutls/config
+	@touch $@
+
+gnutls: gnutls/stamp-h1
+	@$(SEP)
+	@$(MAKE) -C $@ $(CHRONY_NOREGEN) $(PARALLEL_BUILD) && $(MAKE) -C $@ $(CHRONY_NOREGEN) install
+
+# chrony's configure (not autoconf) asks pkg-config for nettle and gnutls: a small
+# answering script gives it the static libraries above and nothing else
+chrony/stamp-h1: | gnutls
+	mkdir -p chrony/pcwrap
+	printf '%s\n' '#!/bin/sh' 'case "$$*" in' \
+		'--version) echo 0.29 ;;' \
+		'*--cflags*gnutls*) echo "-I$(CHRONY_GNUTLS)/include -I$(CHRONY_NETTLE)/include" ;;' \
+		'*--libs*gnutls*) echo "$(CHRONY_GNUTLS_LIBS)" ;;' \
+		'*--cflags*nettle*) echo "-I$(CHRONY_NETTLE)/include" ;;' \
+		'*--libs*nettle*) echo "-L$(CHRONY_NETTLE)/lib -lnettle" ;;' \
+		'*) exit 1 ;;' 'esac' > chrony/pcwrap/pkg-config
+	chmod +x chrony/pcwrap/pkg-config
+	cd chrony && \
+	CC=$(CC) PKG_CONFIG=$(TOP)/chrony/pcwrap/pkg-config \
+	CFLAGS="-Os $(EXTRACFLAGS) -ffunction-sections -fdata-sections" LDFLAGS="-Wl,--gc-sections" \
+	./configure --host-system=Linux --host-machine=$(ARCH) --prefix=/usr --sysconfdir=/etc \
+		--chronyrundir=/var/run/chrony --chronyvardir=/var/lib/chrony --with-pidfile=/var/run/chronyd.pid \
+		--without-editline --without-seccomp --without-libcap $(if $(RTCONFIG_IPV6),,--disable-ipv6)
+	@# chrony's configure quietly builds without NTS when it cannot use GnuTLS: stop instead
+	@grep -q '^#define FEAT_NTS 1' chrony/config.h || { echo "chrony: GnuTLS not usable, NTS would be missing" >&2; exit 1; }
+	@touch $@
+
+chrony: chrony/stamp-h1
+	@$(SEP)
+	@$(MAKE) -C $@ chronyd chronyc
+
+# The libraries are linked into chronyd statically: nothing of theirs goes into the image
+gmp-6.3.0-install nettle-gmp-install libtasn1-install gnutls-install:
+	@true
+
+# the generic %-clean would run each library's own "make clean" (which deletes files shipped
+# in the release tarballs); chrony-clean below starts the whole stack over instead
+gmp-6.3.0-clean nettle-gmp-clean libtasn1-clean gnutls-clean:
+	@true
+
+chrony-install:
+	install -D chrony/chronyd $(INSTALLDIR)/chrony/usr/sbin/chronyd
+	install -D chrony/chronyc $(INSTALLDIR)/chrony/usr/bin/chronyc
+	$(STRIP) $(INSTALLDIR)/chrony/usr/sbin/chronyd $(INSTALLDIR)/chrony/usr/bin/chronyc
+
+chrony-clean:
+	-@[ ! -f chrony/Makefile ] || $(MAKE) -C chrony distclean
+	-@[ ! -f gnutls/Makefile ] || $(MAKE) -C gnutls $(CHRONY_NOREGEN) distclean
+	-@[ ! -f libtasn1/Makefile ] || $(MAKE) -C libtasn1 $(CHRONY_NOREGEN) distclean
+	-@[ ! -f gmp-6.3.0/Makefile ] || $(MAKE) -C gmp-6.3.0 $(CHRONY_NOREGEN) distclean
+	@rm -f chrony/stamp-h1 gnutls/stamp-h1 libtasn1/stamp-h1 gmp-6.3.0/stamp-h1
+	@rm -rf chrony/pcwrap nettle-gmp gnutls/staged libtasn1/staged gmp-6.3.0/staged
 
 nettle-clean:
 	-@$(MAKE) -C nettle clean

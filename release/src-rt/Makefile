@@ -3859,6 +3859,10 @@ define RouterOptions
 		sed -i "/RTCONFIG_NTPD/d" $(1); \
 		echo "RTCONFIG_NTPD=y" >>$(1); \
 	fi;
+	if [ "$(CHRONY)" = "y" ]; then \
+		sed -i "/RTCONFIG_CHRONY/d" $(1); \
+		echo "RTCONFIG_CHRONY=y" >>$(1); \
+	fi;
 	if [ "$(WEBMON)" = "y" ]; then \
 		sed -i "/RTCONFIG_WEBMON/d" $(1); \
 		echo "RTCONFIG_WEBMON=y" >>$(1); \

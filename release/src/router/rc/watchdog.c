@@ -12020,10 +12020,23 @@ wdp:
 	check_mtd_data();
 #endif
 #if RTCONFIG_NTPD
+#ifdef RTCONFIG_CHRONY
+	/* chrony_sync sets ntp_ready and keeps the LAN gate: started again if it is gone while
+	   chronyd runs (it takes a lock, so a second one stops at once) */
+	if (chrony_running() && !pids("chrony_sync"))
+		notify_rc("start_ntpd");
+#endif
 	if (++ntpd_timer >= DAY_PERIOD) {
 		ntpd_timer = 0;
-		logmessage("ntpd", "Daily service restart");
-		notify_rc("restart_ntpd");
+#ifdef RTCONFIG_CHRONY
+		/* chronyd keeps the clock and its NTS sessions itself: no daily restart while
+		   it runs (BusyBox ntpd keeps it, also as the fallback when chronyd fails) */
+		if (!chrony_running())
+#endif
+		{
+			logmessage("ntpd", "Daily service restart");
+			notify_rc("restart_ntpd");
+		}
 	}
 #endif
 }

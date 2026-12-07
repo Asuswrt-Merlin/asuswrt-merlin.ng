@@ -36,3 +36,9 @@ stamp-h1
 extendno.conf
 hnd_shared
 
+
+#
+# chrony with NTS: nettle built again with GMP for GnuTLS (Makefile, RTCONFIG_CHRONY)
+#
+
+nettle-gmp/

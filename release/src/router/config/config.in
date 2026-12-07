@@ -2542,6 +2542,11 @@ config RTCONFIG_NTPD
 	bool "ntp & ntpd support"
 	default n
 
+config RTCONFIG_CHRONY
+	bool "chrony with NTS as the time client"
+	depends on RTCONFIG_NTPD
+	default n
+
 config RTCONFIG_WTF_REDEEM
 	bool "wtf_redeem support"
 	default n

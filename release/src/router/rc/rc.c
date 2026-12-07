@@ -3149,6 +3149,9 @@ static const applets_t applets[] = {
 	{ "ntp", 			ntp_main			},
 #else
 	{ "ntpd_synced",		ntpd_synced_main		},
+#ifdef RTCONFIG_CHRONY
+	{ "chrony_sync",		chrony_sync_main		},
+#endif
 #endif
 #ifdef RTCONFIG_NETOOL
 	{ "netool", 			netool_main			},

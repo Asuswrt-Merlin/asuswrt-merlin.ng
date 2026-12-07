@@ -1526,6 +1526,9 @@ ifneq ($(RTCONFIG_NTPD),y)
 	@cd $(INSTALLDIR)/sbin && ln -sf rc ntp
 else
 	@cd $(INSTALLDIR)/sbin && ln -sf rc ntpd_synced
+ifeq ($(RTCONFIG_CHRONY),y)
+	@cd $(INSTALLDIR)/sbin && ln -sf rc chrony_sync
+endif
 endif
 	@cd $(INSTALLDIR)/sbin && ln -sf rc autodet
 ifeq ($(RTCONFIG_DETWAN),y)
