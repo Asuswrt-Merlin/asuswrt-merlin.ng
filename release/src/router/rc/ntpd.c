@@ -33,7 +33,7 @@ int start_ntpd(void)
 	char *ntpd_argv[] = { "/usr/sbin/ntp",
 		"-t",
 		"-S", "/sbin/ntpd_synced",
-		"-p", "pool.ntp.org",
+		"-p", "162.159.200.1",	/* only when ntp_server0 is empty */
 		NULL, NULL,		/* -p second_server */
 		NULL, NULL, NULL,	/* -l, -I, ifname */
 		NULL };
@@ -43,6 +43,29 @@ int start_ntpd(void)
 	if (getpid() != 1) {
 		notify_rc("start_ntpd");
 		return 0;
+	}
+
+	/* Time comes before names. A host name needs a DNS lookup before the clock can be set,
+	   and a resolver that validates DNSSEC checks signature times against that same clock,
+	   so a router whose clock is wrong may not resolve the name that would set it; and an
+	   answer that is not validated chooses the time server. An address needs neither, at
+	   boot and at every later start of the client. pool.ntp.org, the old default, is
+	   replaced by the new one: Cloudflare anycast by address (the nearest site answers).
+	   Done once, at the first start with this firmware: a server entered afterwards,
+	   pool.ntp.org included, is left alone, as are other servers. */
+	if (!nvram_get_int("ntp_server_migrated")) {
+		if (nvram_match("ntp_server0", "pool.ntp.org") ||
+		    nvram_match("ntp_server1", "pool.ntp.org")) {
+			if (nvram_match("ntp_server0", "pool.ntp.org"))
+				nvram_set("ntp_server0", "162.159.200.1");
+			if (nvram_match("ntp_server1", "pool.ntp.org") ||
+			    nvram_match("ntp_server1", ""))
+				nvram_set("ntp_server1", "162.159.200.123");
+			logmessage("ntpd", "NTP server pool.ntp.org replaced by Cloudflare anycast "
+				   "by address: setting the clock needs no DNS");
+		}
+		nvram_set("ntp_server_migrated", "1");
+		nvram_commit();
 	}
 
 	if (!nvram_match("ntp_server0", ""))
