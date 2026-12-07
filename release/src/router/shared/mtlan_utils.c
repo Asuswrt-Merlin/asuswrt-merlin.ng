@@ -1305,7 +1305,7 @@ int mtlan_extend_prefix_by_subnet_idx(const char* prefix, int prefix_length, uin
 	int n = 0;
 	int i;
 
-	if (inet_pton(AF_INET6, prefix, addr) < 0)
+	if (inet_pton(AF_INET6, prefix, addr) <= 0)
 		return 0;
 	if (subnet_length != 8 && subnet_length != 16)
 		return 0;
