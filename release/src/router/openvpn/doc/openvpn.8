@@ -2258,6 +2258,9 @@ iroute\-ipv6 ipv6addr/bits
 .TP
 .BI \-\-max\-clients \ n
 Limit server to a maximum of \fBn\fP concurrent clients. Defaults to 1024.
+.sp
+With a TCP listener, the soft limit on open files is raised up to the hard
+limit if needed to accept \fBn\fP clients (not on Windows and macOS).
 .TP
 .BI \-\-max\-routes\-per\-client \ n
 Allow a maximum of \fBn\fP internal routes per client (default
@@ -2334,6 +2337,10 @@ is the source IP:port of the connection to the proxy receiver. This
 directory can be used as a dictionary by the proxy receiver to determine
 the origin of the connection. Each generated file will be automatically
 deleted when the proxied connection is torn down.
+.sp
+The files in \fBdir\fP are created and removed with the privileges of the
+OpenVPN process, so \fBdir\fP must not be writable by any user other than
+the one OpenVPN runs as.
 .sp
 Not implemented on Windows.
 .TP
@@ -6994,6 +7001,10 @@ Use IP helper API.
 .B \fBexe\fP
 Call the route.exe shell command.
 .UNINDENT
+.sp
+When OpenVPN is started by the interactive service, the service adds
+the routes and a \fB\-\-route\-method\fP given in the configuration is
+ignored.
 .TP
 .BI \-\-service \ args
 Should be used when OpenVPN is being automatically executed by another

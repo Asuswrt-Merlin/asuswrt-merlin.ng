@@ -100,6 +100,9 @@ ej_get_leases_array(int eid, webs_t wp, int argc, char_t **argv)
 			name[32] = '\0';
 		}
 
+		/* dnsmasq accepts any printable char before '@' in client hostnames */
+		replace_chars(name, JS_UNSAFE_CHARS, '_');
+
 		if (inet_pton(AF_INET6, ipaddr, &addr6) != 0) {
 			/* skip ipv6 leases, they have no hwaddr, but client id */
 			// hwaddr = next ? : "";
@@ -148,6 +151,9 @@ ej_ipv6_pinhole_array(int eid, webs_t wp, int argc, char_t **argv)
 	while (fgets(line, sizeof(line), fp) != NULL)
 	{
 // TCP;2600:1000:100:200:300:1234:5678:9abc;40003;::;0;1;1710906282;IGD2 pinhole
+
+		/* miniupnpd stores RemoteHost as sent when it can't resolve it */
+		replace_chars(line, JS_UNSAFE_CHARS, '_');
 
 		line_dup = strdup(line);
 			if (line_dup == NULL) {
@@ -251,14 +257,15 @@ ej_get_upnp_array(int eid, webs_t wp, int argc, char_t **argv)
 		desc[0] = '\0';
 
 		if (sscanf(line,
-			"%3[^:]:"
-			"%5[^:]:"
-			"%15[^:]:"
-			"%5[^:]:"
-			"%14[^:]:"
+			"%3[A-Z]:"
+			"%5[0-9]:"
+			"%15[0-9.]:"
+			"%5[0-9]:"
+			"%14[0-9]:"
 			"%199[^\n]",
 			proto, eport, iaddr, iport, timestamp, desc) < 5) continue;
 
+		replace_chars(desc, "<>&", '_');
 		if (str_escape_quotes(desc2, desc, sizeof(desc2)) == 0)
 			strlcpy(desc2, desc, sizeof(desc2));
 
@@ -682,6 +689,9 @@ ej_lan_ipv6_network_array(int eid, webs_t wp, int argc, char_t **argv)
 		if (strlen(hostname) > 32)
 			sprintf(hostname + 29, "...");
 
+		if (strcmp(hostname, "<unknown>"))
+			replace_chars(hostname, JS_UNSAFE_CHARS, '_');
+
 		ipaddrs[0] = '\0';
 		p = ipaddrs;
 		while (ptr && *ptr) {
@@ -742,6 +752,7 @@ ej_lan_ipv6_clients_array(int eid, webs_t wp, int argc, char_t **argv)
 
 		if (strlen(hostname) > 32)
 			sprintf(hostname + 29, "...");
+		replace_chars(hostname, JS_UNSAFE_CHARS, '_');
 
 		while (ptr && *ptr) {
 			char *next = strsep(&ptr, ",\n");

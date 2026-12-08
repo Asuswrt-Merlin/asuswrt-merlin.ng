@@ -193,6 +193,7 @@ Firmware support: https://www.snbforums.com/forums/asuswrt-merlin.42/
 AddOns support: https://www.snbforums.com/forums/asuswrt-merlin-addons.60/
 
 
+
 Source code
 -----------
 The source code can be found on Github:
@@ -200,7 +201,16 @@ The source code can be found on Github:
 https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng
 
 
-   
+
+OpenPGP Signing
+---------------
+Firmware releases are now PGP-signed.
+
+Signing hash: 68BF 1AB6 6073 B0DD 9641 CA1A 9EA8 A6EE 1949 9216
+Public Key: https://github.com/RMerl.gpg
+
+
+
 Contact information
 -------------------
 SmallNetBuilder forums (preferred method: https://www.snbforums.com/forums/asuswrt-merlin.42/ as RMerlin)

@@ -1,6 +1,39 @@
 Asuswrt-Merlin Changelog
 ========================
 
+3004.388.13_2 (xx-xxx-2026)
+  - NOTE: the Asuswrt-Merlin project and its related repos,
+          including Gnuton's, were moved to a new Github
+          Organization called Asuswrt-Merlin.
+
+          https://github.com/Asuswrt-Merlin
+
+          There is also a new am-buildtools repo that contains
+          the previous build/merge scripts, as well
+          as new Docker containers used to compile the firmware
+
+  - NOTE: Asuswrt-Merlin releases are now PGP-signed.
+
+  - UPDATED: OpenSSL to 3.5.10.
+  - UPDATED: OpenVPN to 2.7.10.
+  - UPDATED: Tor to 0.4.9.17
+  - UPDATED: zlib to 1.3.2 (ported from 388_25817)
+  - UPDATED: CA bundle (removing the emSign signing certs)
+  - FIXED: Webui code injection through malicious UPnP
+           comment (andrewfader)
+  - FIXED: httpd could crash on malformed AiMesh data file
+           (chrisfu)
+  - FIXED: CVE-2026-139281 in the kernel.
+  - FIXED: Webui injection through malicious DHCP hostname
+           (Wentian Zong)
+  - FIXED: Various issues and CVEs affecting wget 1.25 (backported
+           from upstream wget repo by Wentian Zong)
+  - FIXED: Various dnsmasq issues, many related to DNSSEC.
+           Backported fixes from upstream.
+  - FIXED: Webui script injection on Wireless Log page
+           (Wentian Zong)
+
+
 3004.388.13 (7-Nov-2026)
   - NEW: Migrated all devices to OpenSSL 3.5.
          To work around closed source components linked against

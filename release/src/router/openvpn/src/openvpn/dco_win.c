@@ -27,6 +27,7 @@
 #include "syshead.h"
 
 #include "dco.h"
+#include "dco_win.h"
 #include "forward.h"
 #include "tun.h"
 #include "crypto.h"
@@ -195,12 +196,12 @@ ovpn_dco_init(struct context *c)
 
     switch (c->mode)
     {
-        case MODE_POINT_TO_POINT:
+        case CM_P2P:
             dco->ifmode = DCO_MODE_P2P;
             dco_p2p_start_vpn(dco->tt);
             break;
 
-        case MODE_SERVER:
+        case CM_TOP:
             ovpn_dco_init_mp(dco, c->options.dev_node);
             break;
 
@@ -901,7 +902,8 @@ dco_get_peer_stats(struct context *c, const bool raise_sigusr1_on_err)
 {
     struct tuntap *tt = c->c1.tuntap;
 
-    if (!tuntap_defined(tt))
+    /* tls_multi is NULL during a restart, while a persisted tun is still around */
+    if (!tuntap_defined(tt) || !c->c2.tls_multi)
     {
         return -1;
     }

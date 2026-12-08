@@ -1321,17 +1321,17 @@ ej_nvram_get_x(int eid, webs_t wp, int argc, char_t **argv)
 	char name_tmp[50] = {0};
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
-		if(hook_get_json == 1)
-			websError(wp, 400, "\"Insufficient args\"");
-		else
-			websError(wp, 400, "Insufficient args\n");
+		websError(wp, 400, "Insufficient args\n");
 		return -1;
 	}
 
+#ifdef RTCONFIG_NVRAM_ENCRYPT
+	if(httpd_invalid_nvram_get_name(name))
+		return websWrite(wp, "%s", "");
+#endif
+
 	wl_nband_to_wlx(name, name_tmp, sizeof(name_tmp));
 
-	if(hook_get_json == 1)
-		ret += websWrite(wp, "\"");
 	for (c = nvram_safe_get_x(sid, name_tmp); *c; c++) {
 		if (isprint(*c) &&
 		    *c != '"' && *c != '&' && *c != '<' && *c != '>')
@@ -1353,17 +1353,17 @@ ej_nvram_get_ddns(int eid, webs_t wp, int argc, char_t **argv)
 	char name_tmp[50] = {0};
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
-		websError(wp, 400, "Insufficient args\n");
+		if(hook_get_json == 1)
+			websError(wp, 400, "\"Insufficient args\"");
+		else
+			websError(wp, 400, "Insufficient args\n");
 		return -1;
 	}
 
-#ifdef RTCONFIG_NVRAM_ENCRYPT
-	if(httpd_invalid_nvram_get_name(name))
-		return websWrite(wp, "%s", "");
-#endif
-
 	wl_nband_to_wlx(name, name_tmp, sizeof(name_tmp));
 
+	if(hook_get_json == 1)
+		ret += websWrite(wp, "\"");
 	for (c = nvram_safe_get_x(sid, name_tmp); *c; c++) {
 		if (isprint(*c) &&
 		    *c != '"' && *c != '&' && *c != '<' && *c != '>')
@@ -33948,8 +33948,10 @@ ej_get_cfg_clientlist(int eid, webs_t wp, int argc, char **argv){
 		memset(config_conv_buf, 0, sizeof(config_conv_buf));
 		snprintf(re_mac_file_name, sizeof(re_mac_file_name), "/tmp/%s.json", rmac_buf);
 		reMacFileObj = json_object_from_file(re_mac_file_name);
-		if (reMacFileObj) {
+		if (json_object_is_type(reMacFileObj, json_type_object)) {
 			json_object_object_foreach(reMacFileObj, key, val) {
+				if (!json_object_is_type(val, json_type_object))
+					continue;
 				reMac_misc_obj = val;
 				json_object_object_del(reMac_misc_obj, "action_script"); /* filter unnecessary info */
 				json_object_object_get_ex(reMac_misc_obj, "cfg_alias", &reMac_misc_cfg_alias);
@@ -33968,6 +33970,8 @@ ej_get_cfg_clientlist(int eid, webs_t wp, int argc, char **argv){
 			escape_json_char(config_buf, config_conv_buf, 1);
 			json_object_put(reMacFileObj);
 		}
+		else if (reMacFileObj)
+			json_object_put(reMacFileObj);
 
 		/* get capability */
 		memset(capability_buf, 0, sizeof(capability_buf));
