@@ -206,7 +206,7 @@ OpenPGP Signing
 ---------------
 Firmware releases are now PGP-signed.
 
-Signing hash: 68BF 1AB6 6073 B0DD 9641 CA1A 9EA8 A6EE 1949 9216
+Fingerprint: D23F 7FBF 90A6 F88D C0E8  B69C CD2C D32D 0C0E 77AE
 Public Key: https://github.com/RMerl.gpg
 
 
