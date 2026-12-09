@@ -26,8 +26,9 @@ Asuswrt-Merlin Changelog
   - FIXED: CVE-2026-139281 in the kernel.
   - FIXED: Webui injection through malicious DHCP hostname
            (Wentian Zong)
-  - FIXED: Various issues and CVEs affecting wget 1.25 (backported
-           from upstream wget repo by Wentian Zong)
+  - FIXED: Various issues, and CVE-2021-31879, CVE-2026-15146,
+           CVE-2026-58469/58470/58471/58472 affecting wget 1.25
+           (backported from upstream wget repo by Wentian Zong)
   - FIXED: Various dnsmasq issues, many related to DNSSEC.
            Backported fixes from upstream.
   - FIXED: Webui script injection on Wireless Log page
