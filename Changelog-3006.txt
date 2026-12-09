@@ -24,7 +24,7 @@ Asuswrt-Merlin 3006.xxx Changelog
   - UPDATED: Merged with GPL 102_40563 for the RT-BE92U, which
              includes a move to BCM SDK 6.2.0.  That means newer
              Linux kernel, and a switch from TrendMicro's BWDPI
-             to GTBooster's Ark engine. (RT-BE92U)
+             to GTBooster's Ark engine.
   - UPDATED: Merged with GPL 102_39302 for the RT-BE58_GO.
   - UPDATED: Merged with GPL 102_40771 for the GT-BE19000AI.
   - UPDATED: Merged with GPL 102_40585 for other wifi 7 models.
@@ -81,16 +81,22 @@ Asuswrt-Merlin 3006.xxx Changelog
   - FIXED: Would keep retrying registering DDNS in a loop if the
            hostname is missing, for instance when using Asus DDNS
            and trying to restore a config file generated without
-           DDNS transfer enabled.
+           DDNS transfer enabled. (with contributions from
+           erekola/Claude)
   - FIXED: Wifi LEDs would turn back on when the lan service was
            restarted.  Now re-disable them afterward. (Wifi 6)
   - FIXED: VLAN IPTV support on RT-BE92U (patch from Asus)
   - FIXED: Webui injection through malicious DHCP hostname
            (Wentian Zong)
-  - FIXED: Various issues and CVEs affecting wget 1.25 (backported
-           from upstream wget repo by Wentian Zong)
+  - FIXED: Various issues, and CVE-2021-31879, CVE-2026-15146,
+           CVE-2026-58469/58470/58471/58472 affecting wget 1.25
+           (backported from upstream wget repo by Wentian Zong)
   - FIXED: Various dnsmasq issues, many related to DNSSEC.
            Backported fixes from upstream.
+  - FIXED: Webui script injection on Wireless Log page
+           (Wentian Zong)
+  - FIXED: Wireless Log rendering issues with certain SSIDs
+           (erekola/Claude.)
 
 
 3006.102.9 (23-Sept-2026)
