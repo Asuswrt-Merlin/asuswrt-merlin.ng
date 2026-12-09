@@ -206,7 +206,7 @@ function applyRule(){
 						</td>
 					</tr>
 					<tr id="stubby_debug_tr">
-						<th>DNS Privacy: enable Stubby debug logging (to /tmp/stubby.log)</th>
+						<th>DNS Privacy: enable Stubby debug logging (to /tmp/stubby.log, or /tmp/stubby-N.log per network on multi-LAN models)</th>
 						<td>
 							<input type="radio" name="stubby_debug" class="input" value="1" <% nvram_match_x("", "stubby_debug", "1", "checked"); %>><#checkbox_Yes#>
 							<input type="radio" name="stubby_debug" class="input" value="0" <% nvram_match_x("", "stubby_debug", "0", "checked"); %>><#checkbox_No#>

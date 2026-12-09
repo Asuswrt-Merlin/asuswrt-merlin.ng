@@ -5049,7 +5049,7 @@ struct nvram_tuple router_defaults[] = {
 #ifdef RTCONFIG_IPV6
 #endif
 #ifdef RTCONFIG_DNSPRIVACY
-	{ "stubby_debug", "0", CKN_STR1, CKN_TYPE_DEFAULT, CKN_ACC_LEVEL_DEFAULT, CKN_ENC_DEFAULT, 0 },		// stubby log to /tmp/stubby.log
+	{ "stubby_debug", "0", CKN_STR1, CKN_TYPE_DEFAULT, CKN_ACC_LEVEL_DEFAULT, CKN_ENC_DEFAULT, 0 },		// stubby log to /tmp/stubby.log, or /tmp/stubby-N.log per network on multi-LAN models
 #endif
 	{ "smbd_master", "0", CKN_STR1, CKN_TYPE_DEFAULT, CKN_ACC_LEVEL_DEFAULT, CKN_ENC_DEFAULT, 0 },
 	{ "log_level", "7", CKN_STR1, CKN_TYPE_DEFAULT, CKN_ACC_LEVEL_DEFAULT, CKN_ENC_DEFAULT, 0 },			// <  LOG_DEBUG

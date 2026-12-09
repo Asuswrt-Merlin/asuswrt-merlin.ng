@@ -445,10 +445,13 @@ ej_wl_unit_status_array(int eid, webs_t wp, int argc, char_t **argv, int unit)
 #endif
 	else if (nvram_match(strcat_r(prefix, "mode", tmp), "wet"))
 	{
+		char ssidbuf[SSID_FMT_BUF_LEN];
+
 		if (nvram_get_int("wlc_band") == unit)
 			sprintf(prefix, "wl%d.%d_", unit, 1);
 
-		ret += websWrite(wp, "\"Repeater ( SSID local: %s )\"", nvram_safe_get(strlcat_r(prefix, "ssid", tmp, sizeof(tmp))));
+		str_escape_quotes(ssidbuf, nvram_safe_get(strlcat_r(prefix, "ssid", tmp, sizeof(tmp))), sizeof(ssidbuf));
+		ret += websWrite(wp, "\"Repeater ( SSID local: %s )\"", ssidbuf);
 	}
 
 
@@ -561,7 +564,7 @@ sta_list:
 
 // Not primary interface - retrieve ssid and VLAN
 			if (subunit > 1) {
-				strlcpy(guestssid, nvram_pf_safe_get(prefix, "ssid"), sizeof(guestssid));
+				str_escape_quotes(guestssid, nvram_pf_safe_get(prefix, "ssid"), sizeof(guestssid));
 #ifdef RTCONFIG_MULTILAN_CFG
 				guestvlan = get_apg_vid_by_ifname(name_vif);
 #endif
@@ -628,6 +631,8 @@ sta_list:
 					if (leaselistptr) free(leaselistptr);
 
 					if (found) {
+						/* dnsmasq accepts any printable char before '@' in client hostnames */
+						replace_chars(tmp, JS_UNSAFE_CHARS, '_');
 						if (str_escape_quotes(hostnameentry, tmp, sizeof(hostnameentry)) == 0 )
 							strlcpy(hostnameentry, tmp, sizeof(hostnameentry));
 					} else {
@@ -753,7 +758,7 @@ sta_list:
 #ifdef RTCONFIG_MULTILAN_CFG
 					ret += websWrite(wp, "\"%d\"],", guestvlan);
 #else
-					ret += webswrite(wp, "\"\"],");
+					ret += websWrite(wp, "\"\"],");
 #endif
 				}
 			}
