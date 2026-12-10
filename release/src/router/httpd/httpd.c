@@ -718,6 +718,7 @@ send_headers( int status, char* title, char* extra_header, char* mime_type, int 
     (void) fprintf( conn_fp, "Server: %s\r\n", SERVER_NAME );
     (void) fprintf( conn_fp, "x-frame-options: SAMEORIGIN\r\n");
     (void) fprintf( conn_fp, "x-xss-protection: 1; mode=block\r\n");
+    (void) fprintf( conn_fp, "X-Content-Type-Options: nosniff\r\n");
 
      if (fromapp != 0){
 		if(fromapp == FROM_DUTUtil || fromapp == FROM_MyASUS){
@@ -781,6 +782,7 @@ send_token_headers( int status, char* title, char* extra_header, char* mime_type
 
     (void) fprintf( conn_fp, "%s %d %s\r\n", PROTOCOL, status, title );
     (void) fprintf( conn_fp, "Server: %s\r\n", SERVER_NAME );
+    (void) fprintf( conn_fp, "X-Content-Type-Options: nosniff\r\n" );
     if(fromapp == FROM_DUTUtil || fromapp == FROM_MyASUS){
 	(void) fprintf( conn_fp, "AiHOMEAPILevel: %d\r\n", EXTEND_AIHOME_API_LEVEL );
 	(void) fprintf( conn_fp, "Httpd_AiHome_Ver: %d\r\n", EXTEND_HTTPD_AIHOME_VER );
