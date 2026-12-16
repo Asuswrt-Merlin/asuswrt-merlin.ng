@@ -1,7 +1,7 @@
 Asuswrt-Merlin 3006.xxx Changelog
 =================================
 
-3006.102.10 (xx-xxx-2026)
+3006.102.10 (16-Dec-2026)
   - NOTE: the Asuswrt-Merlin project and its related repos,
           including Gnuton's, were moved to a new Github
           Organization called Asuswrt-Merlin.
