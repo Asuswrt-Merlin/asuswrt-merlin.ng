@@ -372,7 +372,7 @@ endif
 ifeq ($(HND_ROUTER),y)
 export EXTRA_NV_LDFLAGS := -L$(TOP_PLATFORM)/wlcsm -lwlcsm
 export EXTRALDFLAGS = -lgcc_s
-export LD_LIBRARY_PATH := $(TOOLCHAIN)/lib
+export LD_LIBRARY_PATH := /usr/lib/x86_64-linux-gnu:$(TOOLCHAIN)/lib
 export BASEDIR := $(SRCBASE)/../
 else
 include $(SRCBASE)/makefiles/WLAN_Common.mk
