@@ -41644,7 +41644,6 @@ static int ej_get_wgsc_status(int eid, webs_t wp, int argc, char **argv)
 	snprintf(path, sizeof(path), "/etc/wg/%s.log", ifname);
 	snprintf(buf, sizeof(buf), "wg show %s > %s 2>&1", ifname, path);
 	system(buf);
-	sync();
 	fp = fopen(path, "r");
 	if (fp) {
 wgsc_status_loop:
