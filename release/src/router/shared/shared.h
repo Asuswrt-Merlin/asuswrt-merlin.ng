@@ -3745,6 +3745,10 @@ extern char *get_productid(void);
 extern char *get_lan_hostname(void);
 extern void refresh_tz_env(void);
 extern void logmessage_normal(char *logheader, char *fmt, ...);
+#if defined(RTCONFIG_PSISTLOG) && !defined(RTCONFIG_RSYSLOGD) && !defined(MAPAC1750) && \
+    !(defined(RTCONFIG_JFFS2LOG) && (defined(RTCONFIG_JFFS2) || defined(RTCONFIG_BRCM_NAND_JFFS2)))
+#define SYSLOG_RAM_FLAG "/var/run/syslog_ram"
+#endif
 extern char *get_logfile_path(void);
 extern char *get_syslog_fname(unsigned int idx);
 #ifdef RTCONFIG_USB_MODEM

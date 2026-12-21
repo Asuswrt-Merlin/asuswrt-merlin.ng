@@ -35,6 +35,8 @@ function initial() {
 		document.form.acsd_debug_level.disabled = true;
 	}
 
+	if (!isSupport("syslog_ram"))
+		document.getElementById("syslog_ram_tr").remove();
 	if (!IPv6_support)
 		document.getElementById("ipv6_debug_tr").style.display = "none";
 	if (!dnspriv_support)
@@ -191,6 +193,13 @@ function applyRule(){
 							<td colspan="2">Logging options</td>
 						</tr>
 					</thead>
+					<tr id="syslog_ram_tr">
+						<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(50,33);">System: store logs in RAM only (requires reboot)</a></th>
+						<td>
+							<input type="radio" name="syslog_ram" class="input" value="1" <% nvram_match_x("", "syslog_ram", "1", "checked"); %>><#checkbox_Yes#>
+							<input type="radio" name="syslog_ram" class="input" value="0" <% nvram_match_x("", "syslog_ram", "0", "checked"); %>><#checkbox_No#>
+						</td>
+					</tr>
 					<tr>
 						<th>DDNS: enable debug logging</th>
 						<td>

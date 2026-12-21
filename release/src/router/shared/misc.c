@@ -3640,6 +3640,12 @@ char *get_logfile_path(void)
 {
 	static char prefix[] = "/jffsXXXXXX";
 
+#ifdef SYSLOG_RAM_FLAG
+	if (f_exists(SYSLOG_RAM_FLAG)) {
+		strlcpy(prefix, "/tmp", sizeof(prefix));
+		return prefix;
+	}
+#endif
 #if defined(RTCONFIG_PSISTLOG)
 	strlcpy(prefix, "/jffs", sizeof(prefix));
 	if (!check_if_dir_writable(prefix)) {
@@ -3655,18 +3661,8 @@ char *get_logfile_path(void)
 
 char *get_syslog_fname(unsigned int idx)
 {
-	char prefix[] = "/jffsXXXXXX";
+	const char *prefix = get_logfile_path();
 	static char buf[PATH_MAX];
-
-#if defined(RTCONFIG_PSISTLOG)
-	strlcpy(prefix, "/jffs", sizeof(prefix));
-	if (!check_if_dir_writable(prefix)) {
-		_dprintf("syslog output directory: /tmp.\n");
-		strlcpy(prefix, "/tmp", sizeof(prefix));
-	}
-#else
-	strlcpy(prefix, "/tmp", sizeof(prefix));
-#endif
 
 	if (!idx)
 		snprintf(buf, sizeof(buf), "%s/syslog.log", prefix);

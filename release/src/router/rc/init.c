@@ -23268,6 +23268,9 @@ int init_nvram(void)
 #endif
 
 	add_rc_support("am_addons");
+#ifdef SYSLOG_RAM_FLAG
+	add_rc_support("syslog_ram");
+#endif
 #ifdef HND_ROUTER
 	add_rc_support("cake");
 #endif
@@ -26705,6 +26708,11 @@ int init_main(int argc, char *argv[])
 		setup_passwd();
 
 #if defined(RTCONFIG_PSISTLOG)
+#ifdef SYSLOG_RAM_FLAG
+		/* Keep logger restarts and the web UI in sync with the boot-time links. */
+		if (nvram_match("syslog_ram", "1"))
+			f_write_string(SYSLOG_RAM_FLAG, "1", 0, 0);
+#endif
 		//set soft link for some app such as 3ginfo.sh
 		char *syslog[]  = { "/tmp/syslog.log", "/tmp/syslog.log-1" };
 		char *filename;

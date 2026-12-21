@@ -444,6 +444,7 @@ helpcontent[50] = new Array("",
 				"Intercept NTP connections from LAN clients and redirect them to the router's own NTP server.  Note that IPv6 is not supported.",
 				"Allow or block any traffic sent to your network through the VPN tunnel.  Should be set to Block unless running a site-to-site tunnel, or explicitely expecting inbound connections coming through the tunnel.",
 				"",
-				"Cake is a smart queue management (SQM) system that focuses on optimizing packet delay and reducing bufferbloat.");
-// Last: 50,32
+				"Cake is a smart queue management (SQM) system that focuses on optimizing packet delay and reducing bufferbloat.",
+				"Storing system logs in RAM reduces writes to flash memory. Logs stored in RAM are lost when the router restarts or loses power.");
+// Last: 50,33
 
