@@ -1712,17 +1712,31 @@ void ipsec_conf_remote_set(FILE *fp, int prof_idx, ipsec_prof_type_t prof_type)
 char* get_ike_esp_bit_convert(char *str, int size, int maxNum, int n, int type)
 {
 	int i;
-	char tmpStr[12];
+	size_t len = 0;
+	int written;
+	char tmpStr[SZ_MIN];
+
+	if (!str || size <= 0)
+		return str;
+
 	memset(str, 0, size);
 	for(i = 0; i < maxNum; i++){
 		if((n >> i) & 0x1 ){
-			if(type == FLAG_IKE_ENCRYPT)
-				sprintf(tmpStr, "-%s", encryp[i]);
-			else if(type == FLAG_ESP_HASH)
-				sprintf(tmpStr, "-%s", hash[i]);
-			else if(type == FLAG_DH_GROUP)
-				sprintf(tmpStr, "-%s", dh_group[i]);
-			strcat(str, tmpStr);
+			if(type == FLAG_IKE_ENCRYPT && i < ENCRYPTION_TYPE_MAX_NUM)
+				written = snprintf(tmpStr, sizeof(tmpStr), "-%s", encryp[i]);
+			else if(type == FLAG_ESP_HASH && i < HASH_TYPE_MAX_NUM)
+				written = snprintf(tmpStr, sizeof(tmpStr), "-%s", hash[i]);
+			else if(type == FLAG_DH_GROUP && i < DH_GROUP_MAX_NUM)
+				written = snprintf(tmpStr, sizeof(tmpStr), "-%s", dh_group[i]);
+			else
+				continue;
+
+			if (written < 0 || (size_t)written >= sizeof(tmpStr))
+				continue;
+			if (len + (size_t)written >= (size_t)size)
+				break;
+			memcpy(str + len, tmpStr, (size_t)written + 1);
+			len += (size_t)written;
 		}
 	}
 	return str;
@@ -1730,23 +1744,38 @@ char* get_ike_esp_bit_convert(char *str, int size, int maxNum, int n, int type)
 char* get_ike_esp_bit_convert1(char *str, int size, int n1, int n2, int n3)
 {
 	int i,j,k;
+	size_t len = 0;
+	int written;
 	char tmpStr[SZ_MIN];
+
+	if (!str || size <= 0)
+		return str;
+
 	memset(str, 0, size);
-	memset(tmpStr, 0, sizeof(tmpStr));
 	for(i = 0; i < ENCRYPTION_TYPE_MAX_NUM; i++){
 		for(j = 0; j < HASH_TYPE_MAX_NUM; j++){
 			if(n3 !=0){
 				for(k = 0; k < DH_GROUP_MAX_NUM; k++){
 					if(((n1 >> i) & 0x1) && ((n2 >> j) & 0x1) && ((n3 >> k) & 0x1)){
-						sprintf(tmpStr, ",%s-%s-%s", encryp[i], hash[j], dh_group[k]);
-						strcat(str, tmpStr);
+						written = snprintf(tmpStr, sizeof(tmpStr), ",%s-%s-%s", encryp[i], hash[j], dh_group[k]);
+						if (written < 0 || (size_t)written >= sizeof(tmpStr))
+							continue;
+						if (len + (size_t)written >= (size_t)size)
+							return str;
+						memcpy(str + len, tmpStr, (size_t)written + 1);
+						len += (size_t)written;
 					}
 				}
 			}
 			else{
 				if(((n1 >> i) & 0x1) && ((n2 >> j) & 0x1)){
-					sprintf(tmpStr, ",%s-%s", encryp[i], hash[j]);
-					strcat(str, tmpStr);
+					written = snprintf(tmpStr, sizeof(tmpStr), ",%s-%s", encryp[i], hash[j]);
+					if (written < 0 || (size_t)written >= sizeof(tmpStr))
+						continue;
+					if (len + (size_t)written >= (size_t)size)
+						return str;
+					memcpy(str + len, tmpStr, (size_t)written + 1);
+					len += (size_t)written;
 				}
 			}
 		}
