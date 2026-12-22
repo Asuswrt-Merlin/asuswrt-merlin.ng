@@ -23,7 +23,7 @@ extern int drv_sbpm_alloc_list(uint32_t size, uint32_t headroom, uint8_t *data,
 #define INV_RANGE(_addr, _size) invalidate_dcache_range((unsigned long)_addr,\
 	(unsigned long)(_addr + _size))
 #define FLUSH_RANGE(_addr, _size) flush_dcache_range((unsigned long)_addr,\
-	(unsigned long)(_addr + _size))
+	((unsigned long)(_addr) + (_size)))
 
 typedef struct
 {
