@@ -73,8 +73,12 @@ int start_sshd(void)
 	check_host_keys();
 
 	port = buf;
-	/*if (is_routing_enabled() && nvram_get_int("sshd_enable") != 1)
-		port += snprintf(buf, sizeof(buf), "%s:", nvram_safe_get("lan_ipaddr"));*/
+	/* Opt-in (nvram sshd_bind_lan=1): when SSH is LAN-only, listen on the LAN
+	 * address instead of every address, so "LAN only" no longer depends solely
+	 * on the firewall. Off by default because the LAN address may not be
+	 * assigned yet when sshd starts on some setups. */
+	if (nvram_get_int("sshd_bind_lan") && is_routing_enabled() && nvram_get_int("sshd_enable") != 1)
+		port += snprintf(buf, sizeof(buf), "%s:", nvram_safe_get("lan_ipaddr"));
 	snprintf(port, sizeof(buf) - (port - buf), "%d", nvram_get_int("sshd_port") ? : 22);
 
 	if (!nvram_get_int("sshd_pass"))
