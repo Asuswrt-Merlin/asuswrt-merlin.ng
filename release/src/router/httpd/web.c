@@ -29723,12 +29723,14 @@ int
 count_sddev_mountpoint()
 {
 	FILE *procpt = NULL;
-	char line[PATH_MAX], devname[32], mpname[32], system_type[10], mount_mode[PATH_MAX];
+	char line[PATH_MAX], devname[32];
 	int dummy1, dummy2, count = 0;
 
 	if((procpt = fopen(MOUNT_FILE, "r")) != NULL){
 		while(fgets(line, sizeof(line), procpt)){
-			if(sscanf(line, "%s %s %s %s %d %d", devname, mpname, system_type, mount_mode, &dummy1, &dummy2) != 6)
+			/* Only devname is used.  The mount point is the volume label, which can be
+			 * far longer than any fixed buffer, so skip those fields instead of storing them. */
+			if(sscanf(line, "%31s %*s %*s %*s %d %d", devname, &dummy1, &dummy2) != 3)
 				continue;
 
 			if(strstr(devname, "/dev/sd"))
