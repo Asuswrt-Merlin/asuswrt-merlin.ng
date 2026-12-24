@@ -22538,7 +22538,7 @@ login_cgi(webs_t wp, char_t *url, int auth_version)
 
 #ifdef RTCONFIG_CAPTCHA
 	captcha_t = safe_get_cgi_json("login_captcha", root);
-	l = b64_decode( &(captcha_t[0]), (unsigned char*) captcha_text, sizeof(captcha_text) );
+	l = b64_decode( &(captcha_t[0]), (unsigned char*) captcha_text, sizeof(captcha_text) - 1 );
 	captcha_text[l] = '\0';
 #endif
 
@@ -22597,7 +22597,7 @@ login_cgi(webs_t wp, char_t *url, int auth_version)
 
 	if(auth_version == HTTPD_AUTH_V1){
 		/* Decode it. */
-		l = b64_decode( &(authorization_t[0]), (unsigned char*) authinfo, sizeof(authinfo) );
+		l = b64_decode( &(authorization_t[0]), (unsigned char*) authinfo, sizeof(authinfo) - 1 );
 		authinfo[l] = '\0';
 
 		authpass = strchr( authinfo, ':' );
