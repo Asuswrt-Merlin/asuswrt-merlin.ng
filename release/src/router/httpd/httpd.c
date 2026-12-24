@@ -1837,7 +1837,7 @@ handle_request(void)
 				 if(handler->auth || (!strncmp(file, "Main_Login.asp", 14) && login_error_status != 9) || mime_exception&MIME_EXCEPTION_NOPASS)
 				{
 					if(strcasecmp(method, "post") == 0 && handler->input)	//response post request
-						while (cl--) (void)fgetc(conn_fp);
+						while (cl-- > 0 && fgetc(conn_fp) != EOF) {}
 
 					send_login_page(fromapp, NOLOGIN, NULL, NULL, 0, NOLOGINTRY);
 					return;
@@ -1876,7 +1876,7 @@ handle_request(void)
 						referer_result = referer_check(referer, fromapp);
 						if(referer_result != 0){
 							if(strcasecmp(method, "post") == 0 && handler->input)	//response post request
-								while (cl--) (void)fgetc(conn_fp);
+								while (cl-- > 0 && fgetc(conn_fp) != EOF) {}
 
 							send_login_page(fromapp, referer_result, NULL, NULL, 0, NOLOGINTRY);
 							//if(!fromapp) http_logout(&login_uip_tmp, cookies);
@@ -1888,7 +1888,7 @@ handle_request(void)
 					if (auth_result != 0)
 					{
 						if(strcasecmp(method, "post") == 0 && handler->input)	//response post request
-							while (cl--) (void)fgetc(conn_fp);
+							while (cl-- > 0 && fgetc(conn_fp) != EOF) {}
 
 						send_login_page(fromapp, auth_result, url, file, auth_check_dt, add_try);
 						return;
@@ -1917,7 +1917,7 @@ handle_request(void)
 					referer_result = check_noauth_referrer(referer, fromapp);
 					if(referer_result != 0){
 						if(strcasecmp(method, "post") == 0 && handler->input)	//response post request
-							while (cl--) (void)fgetc(conn_fp);
+							while (cl-- > 0 && fgetc(conn_fp) != EOF) {}
 
 						send_login_page(fromapp, referer_result, NULL, NULL, 0, NOLOGINTRY);
 						//if(!fromapp) http_logout(&login_uip_tmp, cookies);
