@@ -161,6 +161,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 {
 	unsigned char buf[MAX_BUF_SZ], *qname, *reader;
 	int i, j, stop, s;
+	int ans_count, auth_cnt, add_cnt;
 	struct sockaddr_in a;
 	struct RES_RECORD answers[20], auth[20], addit[20]; // the replies from the DNS server
 	struct sockaddr_in dest;
@@ -261,6 +262,15 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 
 //	dns = (struct DNS_HEADER *)buf;
 
+	// Clamp attacker-controlled record counts to the fixed-size arrays below
+	// (answers/auth/addit[20]) before using them as loop bounds anywhere.
+	ans_count = ntohs(dns->ans_count);
+	if (ans_count > 20) ans_count = 20;
+	auth_cnt = ntohs(dns->auth_count);
+	if (auth_cnt > 20) auth_cnt = 20;
+	add_cnt = ntohs(dns->add_count);
+	if (add_cnt > 20) add_cnt = 20;
+
 	// move ahead of the dns header and the query field
 	reader = &buf[sizeof(struct DNS_HEADER) + (strlen((const char *)qname) + 1) + sizeof(struct QUESTION)];
 
@@ -273,7 +283,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 	// Start reading answers
 	stop = 0;
 
-	for (i = 0; i < ntohs(dns->ans_count); i++)
+	for (i = 0; i < ans_count; i++)
 	{
 		answers[i].name = _read_name(reader, buf, &stop);
 		reader = reader + stop;
@@ -283,7 +293,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 
 		if (ntohs(answers[i].resource->type) == 1) // if its an ipv4 address
 		{
-			answers[i].rdata = (unsigned char *)malloc(ntohs(answers[i].resource->data_len));
+			answers[i].rdata = (unsigned char *)malloc(ntohs(answers[i].resource->data_len) + 1);
 
 			for (j = 0; j < ntohs(answers[i].resource->data_len); j++)
 			{
@@ -302,7 +312,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 	}
 
 	// read authorities
-	for (i = 0; i < ntohs(dns->auth_count); i++)
+	for (i = 0; i < auth_cnt; i++)
 	{
 		auth[i].name = _read_name(reader, buf, &stop);
 		reader += stop;
@@ -315,7 +325,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 	}
 
 	// read additional
-	for (i = 0; i < ntohs(dns->add_count); i++)
+	for (i = 0; i < add_cnt; i++)
 	{
 		addit[i].name = _read_name(reader, buf, &stop);
 		reader += stop;
@@ -325,7 +335,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 
 		if (ntohs(addit[i].resource->type) == 1)
 		{
-			addit[i].rdata = (unsigned char *)malloc(ntohs(addit[i].resource->data_len));
+			addit[i].rdata = (unsigned char *)malloc(ntohs(addit[i].resource->data_len) + 1);
 			for (j = 0; j < ntohs(addit[i].resource->data_len); j++)
 				addit[i].rdata[j] = reader[j];
 
@@ -341,7 +351,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 
 	// print answers
 	printf("\nAnswer Records : %d \n", ntohs(dns->ans_count));
-	for (i = 0; i < ntohs(dns->ans_count); i++)
+	for (i = 0; i < ans_count; i++)
 	{
 		printf("Name : %s ", answers[i].name);
 
@@ -369,7 +379,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 
 	// print authorities
 	printf("\nAuthoritive Records : %d \n", ntohs(dns->auth_count));
-	for (i = 0; i < ntohs(dns->auth_count); i++)
+	for (i = 0; i < auth_cnt; i++)
 	{
 		printf("Name : %s ", auth[i].name);
 		if (ntohs(auth[i].resource->type) == 2)
@@ -384,7 +394,7 @@ int get_host_by_name(unsigned char *host, int query_type, const char *ifname, co
 
 	// print additional resource records
 	printf("\nAdditional Records : %d \n", ntohs(dns->add_count));
-	for (i = 0; i < ntohs(dns->add_count); i++)
+	for (i = 0; i < add_cnt; i++)
 	{
 		printf("Name : %s ", addit[i].name);
 		if (ntohs(addit[i].resource->type) == 1)
@@ -412,10 +422,12 @@ static u_char *_read_name(unsigned char *reader, unsigned char *buffer, int *cou
 {
 	unsigned char *name;
 	unsigned int p = 0, jumped = 0, offset;
-	int i, j;
+	int i, j, jumps = 0;
 
 	*count = 1;
 	name = (unsigned char *)malloc(NAME_SZ);
+	if (!name)
+		return NULL;
 
 	name[0] = '\0';
 
@@ -424,12 +436,20 @@ static u_char *_read_name(unsigned char *reader, unsigned char *buffer, int *cou
 	{
 		if (*reader >= 192)
 		{
+			// Cap compression-pointer jumps: a crafted/looping pointer chain
+			// would otherwise send reader wandering indefinitely.
+			if (++jumps > 128)
+				break;
 			offset = (*reader) * NAME_SZ + *(reader + 1) - 49152; // 49152 = 11000000 00000000 ;)
 			reader = buffer + offset - 1;
 			jumped = 1; // we have jumped to another location so counting wont go up!
 		}
 		else
 		{
+			// Stop before writing past the NAME_SZ-byte buffer rather than
+			// trusting the response to end (or point elsewhere) in time.
+			if (p >= NAME_SZ - 1)
+				break;
 			name[p++] = *reader;
 		}
 
@@ -448,17 +468,17 @@ static u_char *_read_name(unsigned char *reader, unsigned char *buffer, int *cou
 	}
 
 	// now convert 3www6google3com0 to www.google.com
-	for (i = 0; i < (int)strlen((const char *)name); i++)
+	for (i = 0; i < (int)strlen((const char *)name) && i < NAME_SZ - 1; i++)
 	{
 		p = name[i];
-		for (j = 0; j < (int)p; j++)
+		for (j = 0; j < (int)p && i < NAME_SZ - 1; j++)
 		{
 			name[i] = name[i + 1];
 			i = i + 1;
 		}
 		name[i] = '.';
 	}
-	name[i - 1] = '\0'; // remove the last dot
+	name[i > 0 ? i - 1 : 0] = '\0'; // remove the last dot
 	return name;
 }
 
