@@ -36661,6 +36661,8 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 
 				tmp_name = index(line,'[');
 				len = strlen(line)-strlen(tmp_name);
+				if(len >= sizeof(dest_name))
+					len = sizeof(dest_name) - 1;
 				strncpy(dest_name,line,len);
 				dest_name[len] = '\0';
 				while(strchr(dest_name,' ')!=NULL)
@@ -36675,6 +36677,8 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 					tmp_ip_start = index(tmp_ip_start,']');
 					tmp_ip_end = rindex(line,'[');
 					len = strlen(tmp_ip_start) - strlen(tmp_ip_end);
+					if(len >= sizeof(dest_ip))
+						len = sizeof(dest_ip) - 1;
 					strncpy(dest_ip,tmp_ip_start,len);
 					dest_ip[len] = '\0';
 					strlcpy(dest_ip,dest_ip+4, sizeof(dest_ip));
@@ -36684,6 +36688,8 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 					tmp_period_s = index(line,'D')+2;
 					tmp_period_e = index(line,',')-4;
 					len = strlen(tmp_period_s)-strlen(tmp_period_e);
+					if(len >= sizeof(dest_period))
+						len = sizeof(dest_period) - 1;
 					strncpy(dest_period,tmp_period_s,len);
 					dest_period[len] = '\0';
 					strlcpy(conn_period,dest_period, sizeof(conn_period));
@@ -36708,8 +36714,10 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 					if(strstr(line,"Remote XAuth identity:") != NULL){
 						tmp_xauth = rindex(line,' ') + 1;
 						len = strlen(tmp_xauth);
+						if(len >= sizeof(dest_xauth))
+							len = sizeof(dest_xauth) - 1;
 						strncpy(dest_xauth,tmp_xauth,len);
-						dest_xauth[len-1] = '\0';
+						dest_xauth[len > 0 ? len - 1 : 0] = '\0';
 						strlcpy(xauth_account,dest_xauth, sizeof(xauth_account));
 						fgets(line, sizeof(line), p_fp);
 					}
@@ -36720,8 +36728,10 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 					if(strstr(line,"Remote EAP identity:") != NULL){
 						tmp_xauth = rindex(line,' ') + 1;
 						len = strlen(tmp_xauth);
+						if(len >= sizeof(dest_xauth))
+							len = sizeof(dest_xauth) - 1;
 						strncpy(dest_xauth,tmp_xauth,len);
-						dest_xauth[len-1] = '\0';
+						dest_xauth[len > 0 ? len - 1 : 0] = '\0';
 						strlcpy(eap_account,dest_xauth, sizeof(eap_account));
 						fgets(line, sizeof(line), p_fp);
 					}
@@ -36730,8 +36740,10 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 					if(strstr(line,"reauthentication") != NULL){
 						tmp_reauth = strstr(line,"reauthentication in")+20;
 						len = strlen(tmp_reauth);
+						if(len >= sizeof(dest_reauth))
+							len = sizeof(dest_reauth) - 1;
 						strncpy(dest_reauth,tmp_reauth,len);
-						dest_reauth[len-1] = '\0';
+						dest_reauth[len > 0 ? len - 1 : 0] = '\0';
 						strlcpy(psk_reauth_time,dest_reauth, sizeof(psk_reauth_time));
                     }
 					else
@@ -36780,6 +36792,8 @@ get_ipsec_conn_info(struct json_object *ipsec_conn_obj, int for_json)
 					tmp_ip_start = index(tmp_ip_start,']');
 					tmp_ip_end = rindex(line,'[');
 					len = strlen(tmp_ip_start) - strlen(tmp_ip_end);
+					if(len >= sizeof(dest_ip))
+						len = sizeof(dest_ip) - 1;
 					strncpy(dest_ip,tmp_ip_start,len);
 					dest_ip[len] = '\0';
 					strlcpy(dest_ip,dest_ip+4, sizeof(dest_ip));
