@@ -1442,6 +1442,33 @@ void repeater_filter_setting(int mode){
 #endif
 #endif
 
+/*
+ * iptables --dport only accepts ranges in "start:end" form, and a single
+ * malformed entry can make iptables-restore reject the entire nat table.
+ * Normalize legacy "-" / "~" separators and strip whitespace in place.
+ */
+static void normalize_port_list(char *ports, const char *proto)
+{
+	char *p, *q;
+
+	if (!ports || !proto)
+		return;
+
+	if (strcmp(proto, "TCP") != 0 && strcmp(proto, "UDP") != 0 &&
+			strcmp(proto, "BOTH") != 0)
+		return;
+
+	for (p = q = ports; *p; p++) {
+		if (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+			continue;
+		if (*p == '-' || *p == '~')
+			*q++ = ':';
+		else
+			*q++ = *p;
+	}
+	*q = '\0';
+}
+
 void write_port_forwarding(FILE *fp, char *config, char *chain, char *lan_ip, char *lan_if)
 {
 	char *proto, *protono, *port, *lport, *srcip, *dstip, *desc;
@@ -1512,6 +1539,7 @@ void write_port_forwarding(FILE *fp, char *config, char *chain, char *lan_ip, ch
 
 			// Handle port1,port2,port3 format
 			portp = portv = strdup(port);
+			normalize_port_list(portv, proto);
 			while (portv && (c = strsep(&portp, ",")) != NULL) {
 				if (lport && *lport)
 					snprintf(dstips, sizeof(dstips), "--to-destination %s:%s", dstip, lport);
@@ -1594,6 +1622,7 @@ void write_port_forwarding(FILE *fp, char *config, char *chain, char *lan_ip, ch
 
 					// Handle port1,port2,port3 format
 					portp = portv = strdup(port);
+					normalize_port_list(portv, proto);
 					while (portv && (c = strsep(&portp, ",")) != NULL) {
 						if (lport && *lport)
 							snprintf(dstips, sizeof(dstips), "--to-destination %s:%s", dstip, lport);
@@ -1651,6 +1680,7 @@ void write_port_forwarding(FILE *fp, char *config, char *chain, char *lan_ip, ch
 
 				// Handle port1,port2,port3 format
 				portp = portv = strdup(port);
+				normalize_port_list(portv, proto);
 				while (portv && (c = strsep(&portp, ",")) != NULL) {
 					if (lport && *lport)
 						snprintf(dstips, sizeof(dstips), "--to-destination %s:%s", dstip, lport);
@@ -5870,6 +5900,7 @@ TRACE_PT("writing Parental Control\n");
 					dstiprule[0] = '\0';
 				}
 				portp = portv = strdup(port);
+				normalize_port_list(portv, proto);
 				while (portv && (dstports = strsep(&portp, ",")) != NULL) {
 					if (strcmp(proto, "TCP") == 0 || strcmp(proto, "BOTH") == 0)
 						fprintf(fp_ipv6, "-A FORWARD -m state --state NEW -p tcp -m tcp %s %s --dport %s -j %s\n", srciprule, dstiprule, dstports, logaccept);
@@ -7688,6 +7719,7 @@ TRACE_PT("writing Parental Control\n");
 					dstiprule[0] = '\0';
 				}
 				portp = portv = strdup(port);
+				normalize_port_list(portv, proto);
 				while (portv && (dstports = strsep(&portp, ",")) != NULL) {
 					if (strcmp(proto, "TCP") == 0 || strcmp(proto, "BOTH") == 0)
 						fprintf(fp_ipv6, "-A FORWARD -m state --state NEW -p tcp -m tcp %s %s --dport %s -j %s\n",
