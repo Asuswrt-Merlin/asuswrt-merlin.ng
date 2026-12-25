@@ -233,11 +233,13 @@ function genListTable(){
 		code += '<div class="flexbox flex-a-center table-per-content">';
 		code += '<div class="flexbox flex-a-center table-content1-width">';
 		// matching game
+		var _rulePort = validator.normalizePortList(vts_rulelist_col[1], vts_rulelist_col[4]);
 		for(j=0; j<gameProfile.profile.length; j++){
 			var _target = gameProfile.profile[j];
-			if(_target.port == vts_rulelist_col[1]){	
+			var _targetPort = validator.normalizePortList(_target.port, _target.protocol);
+			if(_targetPort == _rulePort){
 				if(vts_rulelist_col[0].split('@').length < 2){
-					if(_target.port == vts_rulelist_col[1] 
+					if(_targetPort == _rulePort
 					&& (_target.title == vts_rulelist_col[0] || vts_rulelist_col[0].indexOf(_target.title) != -1)){
 						_platform = _target.platform;
 					}
@@ -649,7 +651,7 @@ function newProfileOK(){
 	var _id = $('.game-selected').prop('id');
 	if(_id == 'default_game'){
 		vts_rulelist_array += '<' + _name;
-		vts_rulelist_array += '>' + $('#new_profile_externalPort').val();
+		vts_rulelist_array += '>' + validator.normalizePortList($('#new_profile_externalPort').val(), $('#new_profile_protocol').val());
 		vts_rulelist_array += '>' + $('#new_profile_localIP').val();
 		vts_rulelist_array += '>' + $('#new_profile_localPort').val();	
 		vts_rulelist_array += '>' + $('#new_profile_protocol').val();
@@ -662,7 +664,7 @@ function newProfileOK(){
 			if(_target.id == _id && $('#platform' + _target.platform).prop('checked')){
 				vts_rulelist_array += '<' + _name + '@' + _target.platform;
 				//external port
-				vts_rulelist_array += '>' + _target.port;
+				vts_rulelist_array += '>' + validator.normalizePortList(_target.port, _target.protocol);
 				vts_rulelist_array += '>' + $('#new_profile_localIP').val();
 				// internal port
 				vts_rulelist_array += '>'; 
