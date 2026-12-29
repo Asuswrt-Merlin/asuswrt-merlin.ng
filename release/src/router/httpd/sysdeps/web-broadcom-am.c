@@ -718,10 +718,16 @@ sta_list:
 
 // Flags
 #ifdef RTCONFIG_BCMARM
-					ret += websWrite(wp, "\"%s%s%s",
-						(sta->flags & WL_STA_PS) ? "P" : "_",
-						((sta->ht_capabilities & WL_STA_CAP_SHORT_GI_20) || (sta->ht_capabilities & WL_STA_CAP_SHORT_GI_40)) ? "S" : "_",
-						((sta->ht_capabilities & WL_STA_CAP_TX_STBC) || (sta->ht_capabilities & WL_STA_CAP_RX_STBC_MASK)) ? "T" : "_");
+					ret += websWrite(wp, "\"%s",
+						(sta->flags & WL_STA_PS) ? "P" : "_");
+// MLO
+#ifdef RTCONFIG_MLO
+					ret += websWrite(wp, "%s",
+						(sta->flags & WL_STA_MLO_CAP) ? "O" : "_");
+#else
+					ret += websWrite(wp, "_");
+#endif
+
 #ifdef RTCONFIG_MUMIMO
 					ret += websWrite(wp, "%s",
 						((sta->vht_flags & WL_STA_MU_BEAMFORMER) || (sta->vht_flags & WL_STA_MU_BEAMFORMEE)) ? "M" : "_");

@@ -455,8 +455,8 @@ function hide_details_window(){
 									</table>
 									<br>
 									<div id="datablock"></div>
-									<div id="flags_mumimo_div" style="display:none;">Flags: <span style="color: #FFCC00;">P</span>=Powersave Mode, <span style="color: #FFCC00;">S</span>=Short GI, <span style="color: #FFCC00;">T</span>=STBC, <span style="color: #FFCC00;">M</span>=MU Beamforming, <span style="color: #FFCC00;">A</span>=Associated, <span style="color: #FFCC00;">U</span>=Authenticated</div>
-									<div id="flags_div">Flags: <span style="color: #FFCC00;">P</span>=Powersave Mode, <span style="color: #FFCC00;">S</span>=Short GI, <span style="color: #FFCC00;">T</span>=STBC, <span style="color: #FFCC00;">A</span>=Associated, <span style="color: #FFCC00;">U</span>=Authenticated</div>
+									<div id="flags_mumimo_div" style="display:none;">Flags: <span style="color: #FFCC00;">P</span>=Powersave Mode, <span style="color: #FFCC00;">O</span>=MLO, <span style="color: #FFCC00;">M</span>=MU Beamforming, <span style="color: #FFCC00;">A</span>=Associated, <span style="color: #FFCC00;">U</span>=Authenticated</div>
+									<div id="flags_div">Flags: <span style="color: #FFCC00;">P</span>=Powersave Mode, <span style="color: #FFCC00;">O</span>=MLO, <span style="color: #FFCC00;">A</span>=Associated, <span style="color: #FFCC00;">U</span>=Authenticated</div>
 									<br>
 									<div class="apply_gen">
 										<input type="button" onClick="location.reload();" value="<#CTL_refresh#>" class="button_gen" >
