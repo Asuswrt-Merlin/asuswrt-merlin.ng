@@ -453,8 +453,8 @@ function hide_details_window(){
 									</table>
 									<br>
 									<div id="datablock"></div>
-									<div id="flags_mumimo_div" style="display:none;">Flags: <span class="amng-highlight-color">P</span>=Powersave Mode, <span class="amng-highlight-color">S</span>=Short GI, <span class="amng-highlight-color">T</span>=STBC, <span class="amng-highlight-color">M</span>=MU Beamforming, <span class="amng-highlight-color">A</span>=Associated, <span class="amng-highlight-color">U</span>=Authenticated</div>
-									<div id="flags_div">Flags: <span class="amng-highlight-color">P</span>=Powersave Mode, <span class="amng-highlight-color">S</span>=Short GI, <span class="amng-highlight-color">T</span>=STBC, <span class="amng-highlight-color">A</span>=Associated, <span class="amng-highlight-color">U</span>=Authenticated</div>
+									<div id="flags_mumimo_div" style="display:none;">Flags: <span class="amng-highlight-color">P</span>=Powersave Mode, <span class="amng-highlight-color">O</span>=MLO, <span class="amng-highlight-color">M</span>=MU Beamforming, <span class="amng-highlight-color">A</span>=Associated, <span class="amng-highlight-color">U</span>=Authenticated</div>
+									<div id="flags_div">Flags: <span class="amng-highlight-color">P</span>=Powersave Mode, <span class="amng-highlight-color">O</span>=MLO, <span class="amng-highlight-color">A</span>=Associated, <span class="amng-highlight-color">U</span>=Authenticated</div>
 									<br>
 									<div class="apply_gen">
 										<input type="button" onClick="location.reload();" value="<#CTL_refresh#>" class="button_gen" >
