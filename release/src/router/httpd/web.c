@@ -41643,7 +41643,6 @@ static int ej_get_wgsc_status(int eid, webs_t wp, int argc, char **argv)
 	snprintf(path, sizeof(path), "/etc/wg/%s.log", ifname);
 	snprintf(buf, sizeof(buf), "wg show %s > %s 2>&1", ifname, path);
 	system(buf);
-	sync();
 	fp = fopen(path, "r");
 	if (fp) {
 wgsc_status_loop:
@@ -44557,10 +44556,12 @@ void parsing_payload(char *url, FILE *stream, int cl, char *method, struct json_
 		nel++;
 
 	for (q = query; q < (query + len);) {
+		/* Find the next assignment before unescape() shrinks this one */
+		char *next = q + strlen(q) + 1;
 
 		unescape(name = value = q, len+1);
 		/* Skip to next assignment */
-		for (q += strlen(q); q < (query + len) && !*q; q++);
+		q = next;
 
 		/* Assign variable */
 		name = strsep(&value, "=");
