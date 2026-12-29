@@ -52,7 +52,7 @@ void nf_ct_frag6_ident_reuse(struct frag_queue *fq, struct sk_buff *skb,
 		if (sig == NAT46_DEVICE_SIGNATURE && dev != rt->dst.dev) {
 			struct frag_hdr *fhdr;
 
-			fhdr = (struct frag_hdr *)skb_transport_header(skb);
+			fhdr = (struct frag_hdr *)skb->data - 1;
 			skbuff_bcm_ext_map_get(skb, map_id) = fhdr->identification;
 		}
 	}
