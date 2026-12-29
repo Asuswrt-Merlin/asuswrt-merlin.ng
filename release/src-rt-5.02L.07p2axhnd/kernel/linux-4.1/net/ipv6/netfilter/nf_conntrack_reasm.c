@@ -380,7 +380,8 @@ static struct sk_buff *
 nf_ct_frag6_reasm(struct frag_queue *fq, struct net_device *dev)
 {
 	struct sk_buff *fp, *op, *head = fq->q.fragments;
-	int    payload_len;
+	int    payload_len, unfrag_len;
+	struct frag_hdr *fhdr;
 	u8 ecn;
 
 	inet_frag_kill(&fq->q, &nf_frags);
@@ -436,14 +437,21 @@ nf_ct_frag6_reasm(struct frag_queue *fq, struct net_device *dev)
 
 	/* We have to remove fragment header from datagram and to relocate
 	 * header in order to calculate ICV correctly. */
-	skb_network_header(head)[fq->nhoffset] = skb_transport_header(head)[0];
+	fhdr = (struct frag_hdr *)head->data - 1;
+	skb_network_header(head)[fq->nhoffset] = fhdr->nexthdr;
 	memmove(head->head + sizeof(struct frag_hdr), head->head,
 		(head->data - head->head) - sizeof(struct frag_hdr));
 	head->mac_header += sizeof(struct frag_hdr);
 	head->network_header += sizeof(struct frag_hdr);
 
+	/* Adjust transport_header if it points to the memmove'd area. */
+	if (skb_transport_header_was_set(head) &&
+	    skb_transport_header(head) < head->data)
+		head->transport_header += sizeof(struct frag_hdr);
+
+	unfrag_len = -skb_network_offset(head);
+
 	skb_shinfo(head)->frag_list = head->next;
-	skb_reset_transport_header(head);
 	skb_push(head, head->data - skb_network_header(head));
 
 	for (fp=head->next; fp; fp = fp->next) {
@@ -467,8 +475,7 @@ nf_ct_frag6_reasm(struct frag_queue *fq, struct net_device *dev)
 
 	/* Yes, and fold redundant checksum back. 8) */
 	if (head->ip_summed == CHECKSUM_COMPLETE)
-		head->csum = csum_partial(skb_network_header(head),
-					  skb_network_header_len(head),
+		head->csum = csum_partial(skb_network_header(head), unfrag_len,
 					  head->csum);
 
 	fq->q.fragments = NULL;
@@ -599,9 +606,8 @@ struct sk_buff *nf_ct_frag6_gather(struct sk_buff *skb, u32 user)
 		goto ret_orig;
 	}
 
-	skb_set_transport_header(clone, fhoff);
 	hdr = ipv6_hdr(clone);
-	fhdr = (struct frag_hdr *)skb_transport_header(clone);
+	fhdr = (struct frag_hdr *)(clone->data + fhoff);
 
 	fq = fq_find(net, fhdr->identification, user, &hdr->saddr, &hdr->daddr,
 		     skb->dev ? skb->dev->ifindex : 0, ip6_frag_ecn(hdr));
