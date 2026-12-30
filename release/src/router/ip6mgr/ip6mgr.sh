@@ -21,9 +21,7 @@ SCRIPTS_DIR="${IP6MGR_SCRIPTS:-/jffs/scripts}"
 RUN_DIR="${IP6MGR_RUN:-/tmp/$NAME}"
 CONF="$BASE_DIR/$NAME.conf"
 SELF="$BASE_DIR/$NAME.sh"
-# What to tell people to type: firmware that ships with it has it in the PATH
 CMD="$SELF"
-[ -x "/usr/sbin/$NAME" ] && CMD="$NAME"
 LOCK="$RUN_DIR/lock"
 PDD="$BASE_DIR/$NAME-pdd"
 
@@ -33,6 +31,18 @@ MENU_TMP="${IP6MGR_MENU:-/tmp/menuTree.js}"
 HELPER="${IP6MGR_HELPER:-/usr/sbin/helper.sh}"
 SETTINGS="${IP6MGR_SETTINGS:-/jffs/addons/custom_settings.txt}"
 WEB_DIR="$WWW/user/$NAME"
+
+# Firmware that ships ip6mgr has the script in the PATH, its page in the menu
+# and starts "ip6mgr web" for it. Only the configuration is kept in /jffs then.
+ROM_BIN="${IP6MGR_ROM_BIN:-/usr/sbin/$NAME}"
+ROM_SHARE="${IP6MGR_ROM_SHARE:-/usr/share/$NAME}"
+BUILTIN=0
+if [ -x "$ROM_BIN" ] && [ -f "$WWW/Advanced_IPv6Manager.asp" ]; then
+	BUILTIN=1
+	SELF="$ROM_BIN"
+	CMD="$NAME"
+	PDD="$ROM_SHARE/$NAME-pdd"
+fi
 
 HOOKS="firewall-start nat-start services-start wan-event service-event dnsmasq.postconf dnsmasq-sdn.postconf"
 
@@ -154,7 +164,13 @@ net_of() { ip6_net64 "$1" 64 0; }
 conf_load() {
 	local line key val n=0
 	NETS="" SLOTS=" " NETDB=""
-	[ -f "$CONF" ] || die "$CONF not found, run: $CMD install"
+	if [ ! -f "$CONF" ]; then
+		[ "$BUILTIN" = 1 ] || die "$CONF not found, run: $CMD install"
+		# Never switched on: show what switching it on would do
+		ENABLED=0
+		conf_net 0 "net $(lan_if) mixed native slot=0"
+		return 0
+	fi
 	while IFS= read -r line || [ -n "$line" ]; do
 		n=$((n + 1))
 		line=$(printf '%s\n' "${line%%#*}" | tr -d '\r' | tr '\t' ' ' | sed 's/^ *//')
@@ -170,6 +186,14 @@ conf_load() {
 			*) die "$CONF line $n: not understood: $line" ;;
 		esac
 	done < "$CONF"
+}
+
+# Before anything edits the file
+conf_ensure() {
+	[ -f "$CONF" ] && return 0
+	mkdir -p "$BASE_DIR"
+	conf_load
+	conf_write "net $(lan_if) mixed native slot=0"
 }
 
 conf_set() {
@@ -296,6 +320,7 @@ internal_prefix() {
 	p=$(nvram get ipv6_ula_random); p="${p%%/*}"
 	case "$p" in f[cd]*) ip6_groups "$p" >/dev/null && { echo "$p"; return; } ;; esac
 	if [ ! -s "$BASE_DIR/ula" ]; then
+		mkdir -p "$BASE_DIR"
 		tr -dc 'a-f0-9' < /dev/urandom | head -c 10 |
 			sed 's/^\(..\)\(....\)\(....\)$/fd\1:\2:\3::/' > "$BASE_DIR/ula"
 	fi
@@ -944,6 +969,77 @@ do_stop() {
 	lock_drop
 }
 
+# The switch, for the page and the command line. Expects a loaded config.
+do_enable() {
+	if [ "$(nvram get jffs2_on)" = 0 ]; then
+		echo "the JFFS partition is off, see Administration > System" >&2
+		return 1
+	fi
+	conf_ensure
+	conf_flag ENABLED 1; ENABLED=1
+	if [ "$(nvram get jffs2_scripts)" != 1 ]; then
+		nvram set jffs2_scripts=1
+		nvram commit
+		log "custom scripts have been enabled (jffs2_scripts=1)"
+	fi
+	hooks_install
+	cru a "$NAME" "* * * * * $SELF check"
+	do_apply restart
+}
+
+do_disable() {
+	[ -f "$CONF" ] && conf_flag ENABLED 0
+	ENABLED=0
+	cru d "$NAME" 2>/dev/null
+	# As an addon, the page still needs its hooks
+	[ "$BUILTIN" = 1 ] && hooks_remove
+	do_stop
+	service restart_dnsmasq >/dev/null 2>&1
+	return 0
+}
+
+# Off, and back to the configuration of a fresh install
+do_reset() {
+	do_disable
+	rm -f "$CONF"
+	ENABLED=0 INTERNAL_PREFIX=auto RA_INTERVAL=10 RA_LIFETIME=600 LEASE_TIME=3600
+	DHCP6_START=1000 DHCP6_END=1fff SKIP_ACCEL=0
+	conf_write "net $(lan_if) mixed native slot=0"
+	conf_load
+}
+
+# do_set KEY=VALUE...: change global settings
+do_set() {
+	local kv bak="$RUN_DIR/conf.bak" key
+	[ $# -gt 0 ] || die "usage: set KEY=VALUE ... (see: $CMD settings)"
+	conf_ensure
+	cp "$CONF" "$bak"
+	for kv in "$@"; do
+		key="${kv%%=*}"
+		case "$kv" in
+			ENABLED=*) die "use enable or disable" ;;
+			*[!A-Za-z0-9_:/=]*) die "bad value: $kv" ;;
+			*=*) ;;
+			*) die "usage: set KEY=VALUE ..." ;;
+		esac
+		case "$key" in ''|*[!A-Z0-9_]*) die "unknown setting $key" ;; esac
+		if grep -q "^$key=" "$CONF"; then sed -i "s|^$key=.*|$kv|" "$CONF"
+		else echo "$kv" >> "$CONF"; fi
+	done
+	if ! ( conf_load ); then cat "$bak" > "$CONF"; die "nothing was changed"; fi
+	conf_load
+	do_apply restart
+}
+
+do_settings() {
+	local k v
+	conf_load
+	for k in INTERNAL_PREFIX RA_INTERVAL RA_LIFETIME LEASE_TIME DHCP6_START DHCP6_END SKIP_ACCEL; do
+		eval "v=\$$k"
+		echo "$k=$v"
+	done
+}
+
 conf_flag() {
 	if grep -q "^$1=" "$CONF"; then sed -i "s/^$1=.*/$1=$2/" "$CONF"
 	else echo "$1=$2" >> "$CONF"; fi
@@ -974,6 +1070,7 @@ hooks_install() {
 	mkdir -p "$SCRIPTS_DIR" "$RUN_DIR"
 	hooks_remove
 	for h in $HOOKS; do
+		[ "$BUILTIN/$h" = 1/service-event ] && continue	# rc calls us itself
 		f="$SCRIPTS_DIR/$h"
 		[ -s "$f" ] || echo '#!/bin/sh' > "$f"
 		# Goes right below the shebang: existing scripts may end in "exit"
@@ -1029,6 +1126,7 @@ menu_remount() {
 
 web_mount() {
 	local page
+	[ "$BUILTIN" = 1 ] && { web_status; return 0; }
 	web_supported || return 1
 	[ -f "$BASE_DIR/$NAME.asp" ] || return 1
 	page=$(cat "$RUN_DIR/webpage" 2>/dev/null)
@@ -1084,10 +1182,11 @@ js() { printf '"%s"' "$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/[\\"<>]//g
 # web_status: write what the page shows
 web_status() {
 	local iface sep="" d out="$RUN_DIR/status.json"
+	if [ "$BUILTIN" = 1 ]; then mkdir -p "$WEB_DIR"; fi
 	[ -d "$WEB_DIR" ] || return 0
 	wan_detect; caps_probe; subnet_alloc
 	{
-		printf '{"version":%s,"time":%s,"enabled":%s,' "$(js "$VERSION")" "$(date +%s)" "$ENABLED"
+		printf '{"version":%s,"time":%s,"enabled":%s,"builtin":%s,' "$(js "$VERSION")" "$(date +%s)" "$ENABLED" "$BUILTIN"
 		printf '"service":%s,"wan":%s,"pd":%s,"pdlen":%s,' "$(js "$SERVICE")" "$(js "$WAN6")" "$(js "$PD")" "$PDLEN"
 		printf '"internal":%s,"lan":%s,"fw":%s,' "$(js "$(internal_prefix)")" "$(js "$(lan_if)")" "$(js "$(nvram get ipv6_fw_enable)")"
 		printf '"caps":{"netmap":%s,"masq":%s,"pdd":%s},' "$CAP_NETMAP" "$CAP_MASQ" "$CAP_PDD"
@@ -1125,23 +1224,51 @@ web_status() {
 	mv "$out" "$WEB_DIR/status.json"
 }
 
+# web_result REQUEST ERROR [FILE]: FILE is a report to show, line by line
 web_result() {
-	printf '{"req":"%s","error":%s}\n' "$1" "$(js "$2")" > "$RUN_DIR/result.json"
+	local line sep=""
+	{
+		printf '{"req":"%s","error":%s,"report":[' "$1" "$(js "$2")"
+		[ -n "${3:-}" ] && while IFS= read -r line; do
+			printf '%s%s' "$sep" "$(js "$line")"
+			sep=,
+		done < "$3"
+		printf ']}\n'
+	} > "$RUN_DIR/result.json"
 	web_status
 }
 
 # web_apply: take over what the page has stored in custom_settings.txt.
-# The value is "REQUEST;KEY=value;...;net,IFACE,MODE,UPSTREAM,slot=N,...".
+# The value is "REQUEST;KEY=value;...;net,IFACE,MODE,UPSTREAM,slot=N,...", or
+# "REQUEST;ACTION=refresh|restart|doctor|reset|uninstall".
 # It is checked by the same parser as the file before anything changes.
 web_apply() {
 	local val req err nets new="$RUN_DIR/web.conf"
 	val=$(sed -n "s/^${NAME}_cfg //p" "$SETTINGS" 2>/dev/null | sed -n 1p)
-	[ -n "$val" ] || return 0
+	[ -n "$val" ] || { web_status; return 0; }
 	sed -i "/^${NAME}_cfg /d" "$SETTINGS"
 	req="${val%%;*}"
 	is_uint "$req" || return 0
 	case "$val" in
 		*[!A-Za-z0-9_.:/=,\;-]*) web_result "$req" "unexpected characters in the request"; return 1 ;;
+	esac
+	case "${val#*;}" in
+		ACTION=refresh) web_result "$req" ""; return 0 ;;
+		ACTION=restart)
+			if [ "$ENABLED" = 1 ]; then do_apply restart; web_result "$req" ""
+			else web_result "$req" "IPv6 Manager is switched off"; fi
+			return 0 ;;
+		ACTION=doctor)
+			# In a subshell: it changes settings to probe for everything
+			( do_doctor ) > "$RUN_DIR/report" 2>&1
+			web_result "$req" "" "$RUN_DIR/report"
+			return 0 ;;
+		ACTION=reset) do_reset; web_result "$req" ""; return 0 ;;
+		ACTION=uninstall)
+			if [ "$BUILTIN" = 1 ]; then web_result "$req" "it is part of the firmware"
+			else do_uninstall >/dev/null; fi
+			return 0 ;;
+		ACTION=*) web_result "$req" "unknown action"; return 1 ;;
 	esac
 	printf '%s\n' "${val#*;}" | tr ';' '\n' | tr ',' ' ' > "$new"
 	if ! err=$( (CONF="$new"; conf_load) 2>&1 >/dev/null); then
@@ -1151,16 +1278,15 @@ web_apply() {
 	nets=$(grep '^net ' "$new")
 	err="$CONF"; CONF="$new"; conf_load; CONF="$err"
 	rm -f "$new"
+	mkdir -p "$BASE_DIR"
 	conf_write "$nets"
+	CAP_DONE="" err=""
 	if [ "$ENABLED" = 1 ]; then
-		cru a "$NAME" "* * * * * $SELF check"
-		CAP_DONE=""
-		do_apply restart
+		do_enable 2>"$RUN_DIR/err" || { ENABLED=0; err=$(sed -n 1p "$RUN_DIR/err"); }
 	else
-		do_stop
-		service restart_dnsmasq >/dev/null 2>&1
+		do_disable
 	fi
-	web_result "$req" ""
+	web_result "$req" "$err"
 }
 
 # ----------------------------------------------------- install and commands --
@@ -1171,6 +1297,15 @@ do_install() {
 	have ip6tables || die "this firmware has no ip6tables"
 	have dnsmasq || die "this firmware has no dnsmasq"
 	mkdir -p "$BASE_DIR" "$RUN_DIR"
+	if [ "$BUILTIN" = 1 ]; then
+		# Left over from the addon version
+		rm -f "$BASE_DIR/$NAME.sh" "$BASE_DIR/$NAME.asp" "$BASE_DIR/$NAME-pdd"
+		conf_load
+		do_enable || exit 1
+		web_status
+		echo "$NAME $VERSION is on. Web page: Advanced Settings > IPv6 > IPv6 Manager"
+		return 0
+	fi
 	src=$(readlink -f "$0")
 	if [ "$src" != "$(readlink -f "$SELF" 2>/dev/null)" ]; then
 		cp "$src" "$SELF" || die "could not copy to $SELF"
@@ -1186,14 +1321,7 @@ do_install() {
 	rm -f "$RUN_DIR/pdd.ok"
 	[ -f "$CONF" ] || conf_write "net $(lan_if) mixed native slot=0"
 	conf_load
-	if [ "$(nvram get jffs2_scripts)" != 1 ]; then
-		nvram set jffs2_scripts=1
-		nvram commit
-		echo "Custom scripts have been enabled (jffs2_scripts=1)."
-	fi
-	hooks_install
-	cru a "$NAME" "* * * * * $SELF check"
-	do_apply restart
+	do_enable || exit 1
 	echo "$NAME $VERSION installed. Configuration: $CONF"
 	if web_mount; then echo "Web page: Advanced Settings > IPv6 > IPv6 Manager"
 	else echo "This firmware has no addon support in its web UI, use the command line."; fi
@@ -1217,6 +1345,7 @@ do_add() {
 	[ -d "/sys/class/net/$iface" ] || die "interface $iface does not exist, see: $CMD ifaces"
 	shift; [ $# -gt 0 ] && shift; [ $# -gt 0 ] && shift
 	mkdir -p "$RUN_DIR"
+	conf_ensure
 	conf_load
 	cp "$CONF" "$bak"
 	if [ "$iface" = "$(lan_if)" ]; then slot=0
@@ -1235,6 +1364,7 @@ do_add() {
 do_del() {
 	local iface="$1"
 	is_iface "$iface" || die "usage: del INTERFACE"
+	conf_ensure
 	conf_load
 	net_get "$iface" || die "$iface is not configured"
 	grep -v "^[[:space:]]*net[[:space:]][[:space:]]*${iface}[[:space:]]" "$CONF" > "$RUN_DIR/conf.new"
@@ -1306,10 +1436,12 @@ do_doctor() {
 	[ -n "$PD" ] && h=1 || h=0
 	yn "Prefix for the LAN side" $h "only masq can work without one"
 	[ "$(nvram get jffs2_scripts)" = 1 ] && h=1 || { h=0; bad=1; }
-	yn "Custom scripts enabled" $h "Administration > System > Enable JFFS custom scripts"
+	yn "Custom scripts enabled" $h "switching $NAME on does this"
+	[ "$ENABLED" = 1 ] || echo "  [--] $NAME is switched off, run: $CMD enable"
 	for iface in $HOOKS; do
+		[ "$ENABLED" = 1 ] && [ "$BUILTIN/$iface" != 1/service-event ] || continue
 		grep -q "# $NAME\$" "$SCRIPTS_DIR/$iface" 2>/dev/null && h=1 || { h=0; bad=1; }
-		yn "Hook $iface" $h "run: $CMD install"
+		yn "Hook $iface" $h "run: $CMD enable"
 	done
 	[ "$(nvram get ipv6_fw_enable)" = 1 ] && h=1 || h=0
 	yn "Firmware IPv6 firewall" $h "it is off, so your main LAN accepts connections from the internet"
@@ -1320,8 +1452,12 @@ usage() {
 	cat <<-EOF
 	$NAME $VERSION - IPv6 for every LAN and VLAN on Asuswrt-Merlin
 
-	  install | uninstall
-	  start | stop | restart
+	  enable | disable       the switch, also: start | stop
+	  restart                apply everything again
+	  reset                  switch off and go back to the default settings
+	  settings               show the global settings
+	  set KEY=VALUE ...      change them
+	  install | uninstall    set up or remove the addon
 	  status                 what each network is getting
 	  doctor                 what this router supports, and what is wrong
 	  ifaces                 list the bridges you can add
@@ -1344,16 +1480,12 @@ main() {
 	case "$cmd" in
 		install) do_install ;;
 		uninstall) do_uninstall ;;
-		start|restart)
-			conf_load; conf_flag ENABLED 1; ENABLED=1
-			cru a "$NAME" "* * * * * $SELF check"
-			do_apply restart; web_mount ;;
-		stop)
-			conf_load; conf_flag ENABLED 0
-			cru d "$NAME" 2>/dev/null
-			do_stop
-			service restart_dnsmasq >/dev/null 2>&1
-			ENABLED=0; web_status ;;
+		enable|start|restart) conf_load; do_enable || exit 1; web_mount ;;
+		disable|stop) conf_load; do_disable; web_status ;;
+		reset) conf_load; do_reset; web_status ;;
+		set) do_set "$@"; web_status ;;
+		settings) do_settings ;;
+		web) conf_load; web_apply ;;	# started by rc for the page
 		apply) conf_load; do_apply ;;
 		check) conf_load; do_check; web_status ;;
 		status) do_status ;;

@@ -15,19 +15,18 @@ Everything can be set up on a page in the router's web UI (Advanced Settings > I
 
 > **Status: 0.1.0, not yet run on a physical router.** See [Testing](#testing).
 
-## Enable
+## Switch it on
 
-It is part of the firmware but does nothing until it is enabled. IPv6 has to be working on the main LAN first. Then, over SSH:
+It is part of the firmware, and off by default. IPv6 has to be working on the main LAN first.
 
-```sh
-ip6mgr install
-```
+* **Web UI:** Advanced Settings > IPv6 > IPv6 Manager, set *Enable IPv6 Manager* to *Yes*, and *Apply*. No SSH needed.
+* **SSH:** `ip6mgr enable`
 
-Run it again after a firmware upgrade to pick up a newer version.
+By default this puts the main LAN in `mixed` mode and changes nothing else.
 
-This puts the main LAN in `mixed` mode. Everything lives in `/jffs/addons/ip6mgr`, plus one tagged line in each of these scripts in `/jffs/scripts`: `firewall-start`, `nat-start`, `services-start`, `wan-event`, `service-event`, `dnsmasq.postconf`, `dnsmasq-sdn.postconf`. Your own lines in them are kept.
+While it is on, one tagged line is added to each of these scripts in `/jffs/scripts`: `firewall-start`, `nat-start`, `services-start`, `wan-event`, `dnsmasq.postconf`, `dnsmasq-sdn.postconf`. Your own lines in them are kept. Custom scripts are switched on if they were not. The settings are in `/jffs/addons/ip6mgr`.
 
-If something goes wrong, `stop` hands everything back to the firmware and `uninstall` removes every trace.
+Switching it off removes those lines, all firewall rules, addresses and routes, and hands everything back to the firmware. The settings are kept for next time.
 
 ## Use
 
@@ -40,7 +39,22 @@ ip6mgr add br54 mixed auto pd=60       # delegate prefixes to routers on br54
 ip6mgr add br55 mixed native subnet=42 # use the ISP prefix's subnet 42 (hex)
 ip6mgr status
 ip6mgr del br53
+ip6mgr settings               # global settings
+ip6mgr set LEASE_TIME=7200 RA_INTERVAL=30
+ip6mgr restart                # apply everything again
+ip6mgr disable
+ip6mgr reset                  # off, and back to the default settings
 ```
+
+The page and the command line work on the same settings and can do the same things:
+
+| Web page | Command line |
+|---|---|
+| Enable IPv6 Manager: Yes / No | `enable`, `disable` |
+| Network tables, Add, Remove | `add`, `del`, `ifaces` |
+| Advanced | `settings`, `set` |
+| Status, Refresh | `status` |
+| Restart, Diagnostics, Reset | `restart`, `doctor`, `reset` |
 
 ### Address modes
 
@@ -85,7 +99,7 @@ This is about handing prefixes out. How large a prefix the ISP gives you is set 
 | `pd=56`..`pd=63` | off | Reserve a block of this size. Its first /64 is for the network itself, the rest is handed to downstream routers |
 | `subnet=HEX` | automatic | Which subnet of the ISP's prefix to use. With `pd` it is the first subnet of the block |
 
-Global settings (RA timers, lease time, DHCPv6 pool, internal prefix) are in `/jffs/addons/ip6mgr/ip6mgr.conf`. Run `ip6mgr restart` after editing.
+Global settings (RA timers, lease time, DHCPv6 pool, internal prefix) are in `/jffs/addons/ip6mgr/ip6mgr.conf`. Change them with `ip6mgr set`, or edit the file and run `ip6mgr restart`.
 
 ## Compatibility
 
@@ -97,7 +111,7 @@ Global settings (RA timers, lease time, DHCPv6 pool, internal prefix) are in `/j
 | Older firmware with ip6tables 1.4.15 | yes | yes | falls back to `masq` |
 | Kernels without IPv6 NAT | yes | no | no |
 
-Prefix delegation does not depend on any of this. `ip6mgr-pdd` is a static 32-bit ARM program, which both 32-bit and 64-bit models can run. The web page needs a firmware with the addons API (384.15 or later).
+Prefix delegation does not depend on any of this. `ip6mgr-pdd` is a static 32-bit ARM program, which both 32-bit and 64-bit models can run.
 
 ip6tables 1.4.15 only lacks the userspace half of `NETMAP`; the kernels have the other half. `iptables-1.4.x` in this tree has been given it, so models built from this tree have `npt` too.
 

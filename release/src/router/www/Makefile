@@ -444,6 +444,7 @@ ifeq ($(RTCONFIG_4M_SFP),y)
 	rm -rf $(INSTALLDIR)/www/ajax_dms_status.asp
 	rm -rf $(INSTALLDIR)/www/Advanced_PerformanceTuning_Content.asp
 	rm -rf $(INSTALLDIR)/www/Advanced_IPv6_Content.asp
+	rm -rf $(INSTALLDIR)/www/Advanced_IPv6Manager.asp
 	rm -rf $(INSTALLDIR)/www/Advacned_SwitchCtrl_Content.asp
 	rm -rf $(INSTALLDIR)/www/ure*
 	rm -rf $(INSTALLDIR)/www/disk*
@@ -529,6 +530,7 @@ endif
 ifneq ($(RTCONFIG_IPV6),y)
 	rm -rf $(INSTALLDIR)/www/Main_IPV6Status_Content.asp
 	rm -rf $(INSTALLDIR)/www/Advanced_IPv6_Content.asp
+	rm -rf $(INSTALLDIR)/www/Advanced_IPv6Manager.asp
 	rm -rf $(INSTALLDIR)/www/update_IPv6state.asp
 endif
 

@@ -21122,6 +21122,15 @@ retry_wps_enr:
 	else if (strcmp(script, "chpass") == 0) {
 			setup_passwd();
 	}
+#ifdef RTCONFIG_IPV6
+	else if (strcmp(script, "ip6mgr") == 0) {
+		char *ip6mgr_argv[] = {"/usr/sbin/ip6mgr", "web", NULL};
+		pid_t pid;
+
+		/* In the background, as it restarts services itself */
+		_eval(ip6mgr_argv, NULL, 0, &pid);
+	}
+#endif
 #ifdef RTCONFIG_SPEEDTEST
 	else if (strcmp(script, "speedtest") == 0) {
 		wan_bandwidth_detect();

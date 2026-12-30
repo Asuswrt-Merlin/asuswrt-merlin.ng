@@ -3,6 +3,7 @@
 # in network namespaces. Run as root on any Linux box with IPv6:
 #
 #   tests/integration.sh [path to an ip6tables multi-call binary]
+#   QUICK=1 tests/integration.sh ...    only installing, the page and the switch
 #
 # needs: iproute2 dnsmasq busybox iptables ndisc6 isc-dhcp-client netcat-openbsd
 #
@@ -241,7 +242,10 @@ join c1; [ -z "$(addrs c1)" ] && ok "SLAAC-only client gets no address (the prob
 
 echo "== install: main LAN in mixed mode"
 printf '#!/bin/sh\necho custom >> "$W/custom"\nexit 0\n' > "$W/jffs/scripts/firewall-start"; chmod +x "$W/jffs/scripts/firewall-start"
-mkdir "$W/src"; cp "$HERE"/../ip6mgr.{sh,asp} "$W/src/"; cp "$PDD_BIN" "$W/src/ip6mgr-pdd"
+mkdir "$W/src"; cp "$HERE/../ip6mgr.sh" "$W/src/"
+# In the firmware tree the page is with the others in www/
+ASP="$HERE/../ip6mgr.asp"; [ -f "$ASP" ] || ASP="$HERE/../../www/Advanced_IPv6Manager.asp"
+cp "$ASP" "$W/src/ip6mgr.asp"; cp "$PDD_BIN" "$W/src/ip6mgr-pdd"
 R sh "$W/src/ip6mgr.sh" install > "$W/install.out" 2>&1; sleep 3
 has "installer finishes" "$(cat "$W/install.out")" "installed"
 flags c1 Yes Yes Yes "mixed"
@@ -254,6 +258,17 @@ t "the two clients reach each other"   N c1 ping -6 -c1 -W3 "$A2"
 eqs=$(seen c1); [ "$eqs" = "$A1" ] && ok "native LAN is not translated" || bad "native LAN" "$eqs vs $A1"
 has "IPv4 DHCP setup is untouched" "$(cat "$W/etc/dnsmasq.conf")" "^dhcp-range=lan,192.168.50.2,"
 
+delegate() { # get a prefix like a downstream router would, and use it on its LAN
+	pkill -F "$W/r2.dh" 2>/dev/null; : > "$W/r2.lease"; N r2 ip -6 addr flush dev lan0 scope global
+	N r2 timeout 25 dhclient -6 -P -1 -v -pf "$W/r2.dh" -lf "$W/r2.lease" -sf /bin/true eth0 > "$W/r2.dhlog" 2>&1
+	DP=$(sed -n 's/^ *iaprefix \([^ ]*\) .*/\1/p' "$W/r2.lease" | tail -1)
+	[ -n "$DP" ] || return 1
+	N r2 ip -6 addr add "${DP%/*}1/64" dev lan0 nodad
+	N d1 ip -6 addr flush dev eth0 scope global; N d1 ip -6 route flush default 2>/dev/null
+	N d1 ip -6 addr add "${DP%/*}5/64" dev eth0 nodad; N d1 ip -6 route add default via "${DP%/*}1"
+}
+
+if [ -z "$QUICK" ]; then
 echo "== guest VLAN with a single /64 from the ISP (npt, or masq where unsupported)"
 MGR add br52 mixed auto; sleep 3
 ST=$(MGR status); echo "$ST" | sed 's/^/      | /'
@@ -330,15 +345,6 @@ if [ $NPT = 1 ]; then
 fi
 
 echo "== prefix delegation to a downstream router on the VLAN (/60 out of the /56)"
-delegate() { # get a prefix like a downstream router would, and use it on its LAN
-	pkill -F "$W/r2.dh" 2>/dev/null; : > "$W/r2.lease"; N r2 ip -6 addr flush dev lan0 scope global
-	N r2 timeout 25 dhclient -6 -P -1 -v -pf "$W/r2.dh" -lf "$W/r2.lease" -sf /bin/true eth0 > "$W/r2.dhlog" 2>&1
-	DP=$(sed -n 's/^ *iaprefix \([^ ]*\) .*/\1/p' "$W/r2.lease" | tail -1)
-	[ -n "$DP" ] || return 1
-	N r2 ip -6 addr add "${DP%/*}1/64" dev lan0 nodad
-	N d1 ip -6 addr flush dev eth0 scope global; N d1 ip -6 route flush default 2>/dev/null
-	N d1 ip -6 addr add "${DP%/*}5/64" dev eth0 nodad; N d1 ip -6 route add default via "${DP%/*}1"
-}
 N d1 python3 "$W/srv.py" 7000 &
 MGR add br52 mixed native pd=60; sleep 4
 MGR status | sed 's/^/      | /'
@@ -373,6 +379,12 @@ MGR add br0 mixed native; sleep 3
 [ ! -f "$W/run/pddpid.br0" ] && ok "switching delegation off stops the daemon" || bad "daemon left on br0"
 flags c1 Yes Yes Yes "back on dnsmasq"
 
+else	# QUICK
+	set_pd 2001:db8:cc00:: 56; MGR check
+	N d1 python3 "$W/srv.py" 7000 &
+	MGR add br52 mixed auto >/dev/null; sleep 1
+fi
+
 echo "== choosing the subnet"
 MGR add br52 mixed native subnet=42; sleep 3
 has "subnet=42 is used" "$(MGR status)" "br52.* native  *2001:db8:cc00:42::"
@@ -386,7 +398,7 @@ t "status is valid JSON" python3 -m json.tool "$J"
 web() { # what httpd does when the page is applied: write the settings, raise the event
 	echo "ip6mgr_cfg $1" >> "$W/custom_settings.txt"
 	R "$W/jffs/scripts/service-event" start ip6mgr
-	for i in $(seq 1 40); do sleep 1; grep -q "\"req\":\"${1%%;*}\"" "$J" && return; done; return 1
+	for i in $(seq 1 200); do sleep 1; grep -q "\"req\":\"${1%%;*}\"" "$J" && return; done; return 1
 }
 S0="INTERNAL_PREFIX=auto;RA_INTERVAL=10;RA_LIFETIME=600;LEASE_TIME=1800;DHCP6_START=1000;DHCP6_END=1fff;SKIP_ACCEL=0"
 t "a change from the page is applied" web "101;ENABLED=1;$S0;net,br0,mixed,native,slot=0,isolate=0,inbound=0,pd=0;net,br52,stateless,masq,slot=1,isolate=1,inbound=0,pd=0"
@@ -406,6 +418,20 @@ web "105;ENABLED=0;$S0;net,br0,mixed,native,slot=0;net,br52,mixed,auto,slot=1"
 hasnt "switching off in the page removes the rules" "$(R ip6tables-save)" IP6MGR
 web "106;ENABLED=1;$S0;net,br0,mixed,native,slot=0;net,br52,mixed,auto,slot=1"
 has "and on again brings them back" "$(R ip6tables-save)" IP6MGR
+act() { web "$1;ACTION=$2"; }
+t "Refresh button" act 107 refresh
+t "Diagnostics button" act 108 doctor
+has "sends the report" "$(python3 -c 'import json,sys;print("\n".join(json.load(open(sys.argv[1]))["result"]["report"]))' "$J")" "IPv6 NAT table"
+t "Restart button" act 109 restart; has "network still there" "$(MGR status)" "br52 *mixed"
+t "Reset button" act 110 reset
+has "reset switches off" "$(MGR status)" "disabled"; hasnt "and forgets the VLAN" "$(MGR status)" br52
+MGR set LEASE_TIME=1200 RA_INTERVAL=20
+has "set changes settings" "$(MGR settings | tr '\n' ' ')" "RA_INTERVAL=20 .*LEASE_TIME=1200"
+nt "set refuses nonsense" MGR set LEASE_TIME=soon
+has "and keeps the old value" "$(MGR settings)" "LEASE_TIME=1200"
+MGR add br52 mixed auto >/dev/null
+MGR disable; hasnt "disable works" "$(R ip6tables-save)" IP6MGR
+MGR enable; has "enable works" "$(R ip6tables-save)" IP6MGR; sleep 2
 t "status is still valid JSON" python3 -m json.tool "$J"
 
 echo "== masq and none"
@@ -429,7 +455,34 @@ hasnt "uninstall leaves no routes" "$(N rtr ip -6 route)" unreachable
 [ "$(ls "$W/jffs/scripts")" = firewall-start ] && ok "uninstall leaves only the user's script" || bad "scripts" "$(ls "$W/jffs/scripts")"
 [ "$(cat "$W/jffs/scripts/firewall-start")" = "$(printf '#!/bin/sh\necho custom >> "$W/custom"\nexit 0')" ] && ok "exactly as it was" || bad "script changed"
 [ ! -e "$W/addon" ] && ok "uninstall removes its folder" || bad "folder left"
-hasnt "nothing failed along the way" "$(grep -v web.conf "$W/log")" "failed\|ERROR\|could not"
+echo "== as part of the firmware, switched on in the web page only"
+mkdir -p "$W/rom"; cp "$HERE/../ip6mgr.sh" "$W/rom/ip6mgr"; chmod +x "$W/rom/ip6mgr"; cp "$PDD_BIN" "$W/rom/ip6mgr-pdd"
+cp "$W/src/ip6mgr.asp" "$W/www/Advanced_IPv6Manager.asp"
+export IP6MGR_ROM_BIN="$W/rom/ip6mgr" IP6MGR_ROM_SHARE="$W/rom"
+ROM() { R "$W/rom/ip6mgr" "$@"; }
+rcweb() { # httpd saves the settings, rc runs "ip6mgr web"
+	echo "ip6mgr_cfg $1" >> "$W/custom_settings.txt"; ROM web
+	grep -q "\"req\":\"${1%%;*}\",\"error\":\"\"" "$J"
+}
+nv jffs2_scripts 0; set_pd 2001:db8:cc00:: 56; firmware_fw
+t "status before anything was ever set up" rcweb "201;ACTION=refresh"
+has "says it is off and built in" "$(cat "$J")" '"enabled":0,"builtin":1'
+[ ! -e "$W/addon/ip6mgr.conf" ] && ok "looking does not configure anything" || bad "config was written"
+t "switch it on in the page" rcweb "202;ENABLED=1;$S0;net,br0,mixed,native,slot=0;net,br52,mixed,auto,slot=1,pd=60"
+[ "$(R nvram get jffs2_scripts)" = 1 ] && ok "custom scripts were switched on for it" || bad "jffs2_scripts"
+[ ! -f "$W/jffs/scripts/service-event" ] && ok "no second handler for page requests" || bad "service-event hook"
+sleep 4; flags c1 Yes Yes Yes "LAN"; join v1
+t "VLAN reaches the internet" N v1 ping -6 -c1 -W3 $SRV
+t "delegation works" delegate
+firmware_fw; t "survives a firewall restart" N v1 ping -6 -c1 -W3 $SRV
+has "only settings are kept in /jffs" "$(ls "$W/addon" | tr '\n' ' ')" "^ip6mgr.conf \(ula \)\{0,1\}$"
+t "switch it off in the page" rcweb "203;ENABLED=0;$S0;net,br0,mixed,native,slot=0;net,br52,mixed,auto,slot=1,pd=60"
+hasnt "no rules left" "$(R ip6tables-save)" IP6MGR; hasnt "no daemon left" "$(ps ax)" "ip6mgr-pdd -i"
+hasnt "no hooks left" "$(cat "$W"/jffs/scripts/*)" ip6mgr
+has "LAN is back with the firmware" "$(cat "$W/etc/dnsmasq.conf")" "^dhcp-range=lan,2001:db8:cc00::1000"
+has "the networks are remembered" "$(ROM status)" "br52 *mixed"
+ROM enable; has "the command line switches it on too" "$(ROM status)" "enabled"; ROM disable
+hasnt "nothing failed along the way" "$(grep -v "web.conf\|LEASE_TIME must\|nothing was changed" "$W/log")" "failed\|ERROR\|could not"
 
 echo; echo "integration: $pass passed, $fail failed"
 [ $fail = 0 ] || { echo "--- log"; tail -30 "$W/log" | sed 's/^/      | /'; }
