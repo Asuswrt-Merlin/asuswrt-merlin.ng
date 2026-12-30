@@ -1200,6 +1200,7 @@ obj-$(RTCONFIG_OPENVPN) += libovpn
 obj-y += rc
 obj-y += rom
 obj-y += others
+obj-$(RTCONFIG_IPV6) += ip6mgr
 obj-y += libpasswd
 obj-y += httpd json-c libwebapi
 obj-$(RTCONFIG_BCM_AFC) += libcbor-0.11 libjwt jansson-2.7
