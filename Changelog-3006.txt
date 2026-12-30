@@ -20,6 +20,7 @@ Asuswrt-Merlin 3006.xxx Changelog
   - CHANGED: Optimized WireGuard server status polling on the
              webui (Jacopo Labardi)
   - FIXED: CVE-2026-157642 in kernel (Claude)
+  - FIXED: CVE-2026-157840 in kernel (Claude)
   - FIXED: Security issues in httpd request parsing (Claude)
   - FIXED: TLS 1.2 renegotiation was not being disabled in
            httpd (jackedgar)
