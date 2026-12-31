@@ -1,6 +1,31 @@
 Asuswrt-Merlin 3006.xxx Changelog
 =================================
 
+3006.102.10_2 (31-Dec-2026)
+  - UPDATED: Dropbear to 2026.95, which fixes CVE-2026-146431.
+             To upgrade your ECDSA P256 host key to P384, run
+             the following over SSH:
+
+             rm /jffs/.ssh/dropbear_ecdsa* && service restart_sshd
+
+             This will cause your SSH session to be closed.
+
+  - CHANGED: Wireless Log now reports when a client is using MLO.
+             Removed Short GI and STBC flags to make some space.
+  - CHANGED: Newly configured WireGuard servers will now use a
+             preshared key by default.  Existing configurations
+             are unaffected. (jackedgar)
+  - CHANGED: Enabled the sha256sum applet in busybox for all
+             models.
+  - CHANGED: Optimized WireGuard server status polling on the
+             webui (Jacopo Labardi)
+  - FIXED: CVE-2026-157642 and CVE-2026-157840 in kernel (Claude)
+  - FIXED: Security issues in httpd request parsing (Claude)
+  - FIXED: TLS 1.2 renegotiation was not being disabled in
+           httpd (jackedgar)
+  - FIXED: Memory leak in lldpd (ok2sh)
+
+
 3006.102.10 (16-Dec-2026)
   - NOTE: the Asuswrt-Merlin project and its related repos,
           including Gnuton's, were moved to a new Github
