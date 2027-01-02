@@ -1333,10 +1333,6 @@ static void _wg_server_update_service(const char* prefix)
 		start_samba();
 	}
 #endif
-
-	/// check endpoint jobs
-	if (!_wgc_check_ep_jobs_exist())
-		_wgc_check_ep_jobs_install();
 }
 
 void start_wgsall()
@@ -1586,6 +1582,10 @@ void start_wgc(int unit)
 
 	update_resolvconf();
 #endif
+
+	/// check endpoint jobs
+	if (!_wgc_check_ep_jobs_exist())
+		_wgc_check_ep_jobs_install();
 
 	snprintf(tmp, sizeof(tmp), "%d", unit);
 	run_custom_script("wgclient-start", 0, tmp, NULL);
