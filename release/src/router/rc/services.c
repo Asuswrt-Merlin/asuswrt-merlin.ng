@@ -42,6 +42,10 @@
 #include <sys/utsname.h>
 #include <sys/param.h>
 #include <net/ethernet.h>
+#if defined(RTCONFIG_IPV6) && defined(RTCONFIG_MULTILAN_CFG)
+#include <linux/if_addr.h>
+#include <net/route.h>
+#endif
 #ifdef RTCONFIG_TOR
 #include <pwd.h>
 #endif
@@ -2665,6 +2669,74 @@ void stop_stubby(void)
 
 #ifdef RTCONFIG_IPV6
 #ifdef RTCONFIG_MULTILAN_CFG
+/* Replacing an address repairs its prefix route, but not a missing local /128. */
+static int lan6_has_local_route(const char *ifname, const char *addr)
+{
+	FILE *fp;
+	char dst[33], dev[IFNAMSIZ];
+	unsigned int plen, flags;
+	int found = 0;
+
+	fp = fopen("/proc/net/ipv6_route", "r");
+	if (!fp)
+		return 0;
+
+	while (fscanf(fp, "%32s %x %*s %*x %*s %*x %*x %*x %x %15s", dst, &plen, &flags, dev) == 4) {
+		if (plen == 128 && (flags & (RTF_LOCAL | RTF_UP | RTF_REJECT)) == (RTF_LOCAL | RTF_UP) &&
+		    !strcmp(dev, ifname) && !strcmp(dst, addr)) {
+			found = 1;
+			break;
+		}
+	}
+	fclose(fp);
+	return found;
+}
+
+/* Don't withdraw an unchanged LAN address and restart DAD on every PD renewal. */
+static void set_lan6_addr(char *ifname, char *cidr)
+{
+	FILE *fp;
+	struct in6_addr ip;
+	char addr[INET6_ADDRSTRLEN], wanted[33], dev[IFNAMSIZ], extra;
+	unsigned int prefix, plen, scope, flags, state = 0;
+	int n;
+
+	if (sscanf(cidr, "%45[^/]/%u%c", addr, &prefix, &extra) != 2 ||
+	    inet_pton(AF_INET6, addr, &ip) != 1)
+		goto reset;
+
+	snprintf(wanted, sizeof(wanted), "%08x%08x%08x%08x",
+		 ntohl(ip.s6_addr32[0]), ntohl(ip.s6_addr32[1]),
+		 ntohl(ip.s6_addr32[2]), ntohl(ip.s6_addr32[3]));
+
+	fp = fopen("/proc/net/if_inet6", "r");
+	if (!fp)
+		goto reset;
+
+	/* Preserve the original cleanup if there are other global addresses. */
+	while ((n = fscanf(fp, "%32s %*x %x %x %x %15s", addr, &plen, &scope, &flags, dev)) == 5) {
+		if (scope != 0 || strcmp(dev, ifname))
+			continue;
+		if (state || plen != prefix || strcmp(addr, wanted) ||
+		    (flags & ~IFA_F_TENTATIVE) != IFA_F_PERMANENT)
+			break;
+		state = flags;
+	}
+	if (n != EOF || ferror(fp))
+		state = 0;
+	fclose(fp);
+
+	if (state & IFA_F_TENTATIVE)
+		return;
+	if (state && lan6_has_local_route(ifname, wanted) &&
+	    !eval("ip", "-6", "addr", "replace", cidr, "dev", ifname))
+		return;
+
+reset:
+	eval("ip", "-6", "addr", "flush", "dev", ifname, "scope", "global");
+	eval("ip", "-6", "addr", "add", cidr, "dev", ifname);
+}
+
 int set_ip6_sdnaddr(void)
 {
 	MTLAN_T *pmtl = NULL;
@@ -2767,8 +2839,7 @@ int set_ip6_sdnaddr(void)
 					else
 						snprintf(ip, sizeof(ip), "%s1/%d", sdn_prefix, sdn_prefix_length);
 				}
-				eval("ip", "-6", "addr", "flush", "dev", pmtl[i].nw_t.ifname, "scope", "global");
-				eval("ip", "-6", "addr", "add", ip, "dev", pmtl[i].nw_t.ifname);
+				set_lan6_addr(pmtl[i].nw_t.ifname, ip);
 
 				p = strchr(ip, '/');
 				*p = '\0';
@@ -2827,8 +2898,7 @@ char* _add_ip6_lansdnaddr()
 			snprintf(ip, sizeof(ip), "%s1/%d", sdn_prefix, sdn_prefix_length);
 			nvram_set_int(ipv6_nvname("ipv6_prefix_length_sdn"), sdn_prefix_length);
 		}
-		eval("ip", "-6", "addr", "flush", "dev", lan_ifname, "scope", "global");
-		eval("ip", "-6", "addr", "add", ip, "dev", lan_ifname);
+		set_lan6_addr(lan_ifname, ip);
 		p = strchr(ip, '/');
 		*p = '\0';
 		if (!nvram_match(ipv6_nvname("ipv6_rtr_addr"), ip))
@@ -2840,8 +2910,7 @@ char* _add_ip6_lansdnaddr()
 		p = (char*)ipv6_router_address(NULL);
 		if (*p) {
 			snprintf(ip, sizeof(ip), "%s/%d", p, (v6_prefix_length > 64 ? v6_prefix_length : 64));
-			eval("ip", "-6", "addr", "flush", "dev", lan_ifname, "scope", "global");
-			eval("ip", "-6", "addr", "add", ip, "dev", lan_ifname);
+			set_lan6_addr(lan_ifname, ip);
 			if (!nvram_match(ipv6_nvname("ipv6_rtr_addr"), (char*)p))
 				nvram_set(ipv6_nvname("ipv6_rtr_addr"), (char*)p);
 		}
