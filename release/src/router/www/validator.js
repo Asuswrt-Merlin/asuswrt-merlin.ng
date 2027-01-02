@@ -1606,6 +1606,14 @@ var validator = {
 		}	
 	},
 
+	normalizePortList: function(value, protocol){
+		if (value == null)
+			return value;
+		if (protocol == "OTHER")
+			return value;
+		return String(value).replace(/\s+/g, "").replace(/[-~]/g, ":");
+	},
+
 	portList: function(o, v){
 		if (o.value.length==0)
 			return true;
