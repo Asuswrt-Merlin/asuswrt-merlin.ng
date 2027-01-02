@@ -726,7 +726,7 @@ void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
 			fprintf(fp, "EASYRSA=\"/rom/easy-rsa/easyrsa\"\n");
 			fprintf(fp, "export EASYRSA_PKI=\"/etc/openvpn/server%d/pki\"\n", unit);
 			fprintf(fp, "export EASYRSA_BATCH=1\n");
-			fprintf(fp, "export EASYRSA_KEY_SIZE=%d\n", sconf->tls_keysize ? 2048 : 1024);
+			fprintf(fp, "export EASYRSA_KEY_SIZE=%d\n", sconf->tls_keysize == 2 ? 3072 : 2048);
 			fprintf(fp, "export EASYRSA_REQ_COUNTRY=\"TW\"\n");
 			fprintf(fp, "export EASYRSA_REQ_PROVINCE=\"TW\"\n");
 			fprintf(fp, "export EASYRSA_REQ_CITY=\"Taipei\"\n");
@@ -753,7 +753,7 @@ void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
 			fprintf(fp, "export GREP=\"grep\"\n");
 			fprintf(fp, "export KEY_CONFIG=\"/rom/easy-rsa/openssl-1.0.0.cnf\"\n");
 			fprintf(fp, "export KEY_DIR=\"/etc/openvpn/server%d\"\n", unit);
-			fprintf(fp, "export KEY_SIZE=%d\n", sconf->tls_keysize ? 2048 : 1024);
+			fprintf(fp, "export KEY_SIZE=%d\n", sconf->tls_keysize == 2 ? 3072 : 2048);
 			fprintf(fp, "export CA_EXPIRE=3650\n");
 			fprintf(fp, "export KEY_EXPIRE=3650\n");
 			fprintf(fp, "export KEY_COUNTRY=\"TW\"\n");

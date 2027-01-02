@@ -1327,7 +1327,7 @@ function renewCert() {
 	})
 	, function(){
 		var count = 0;
-		var timer = 10;
+		var timer = 30;
 		var interval_check = setInterval(function(){
 			if (openvpn_unit == 1)
 				var vpn_server_state = httpApi.nvramGet(["vpn_server1_state"], true).vpn_server1_state;
@@ -1656,10 +1656,10 @@ function handle_ipv6_submit_settings(){
 										<tr id="trRSAEncryptionBasic">
 											<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,8);"><#RSA_Encryption#></a></th>
 											<td>
-												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_0" class="input" value="0" <% nvram_match_x("", "vpn_server_tls_keysize", "0", "checked"); %> onchange="vpnServerTlsKeysize(this);">
-												<label for='vpn_server_tls_keysize_basic_0'>1024 bit<!--untranslated--></label>
-												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_1" class="input" value="1" <% nvram_match_x("", "vpn_server_tls_keysize", "1", "checked"); %> onchange="vpnServerTlsKeysize(this);">
+												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_1" class="input" value="1" <% nvram_match_x("", "vpn_server_tls_keysize", "0", "checked"); %><% nvram_match_x("", "vpn_server_tls_keysize", "1", "checked"); %> onchange="vpnServerTlsKeysize(this);">
 												<label for='vpn_server_tls_keysize_basic_1'>2048 bit<!--untranslated--></label>
+												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_2" class="input" value="2" <% nvram_match_x("", "vpn_server_tls_keysize", "2", "checked"); %> onchange="vpnServerTlsKeysize(this);">
+												<label for='vpn_server_tls_keysize_basic_2'>3072 bit<!--untranslated--></label>
 											</td>
 										</tr>
 										<tr id="trClientWillUseVPNToAccess">

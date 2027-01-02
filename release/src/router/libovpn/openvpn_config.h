@@ -184,7 +184,7 @@ typedef struct ovpn_sconf {
 //TLS Mode Options:
 	int reneg;	//TLS Renegotiation Time
 
-	int tls_keysize;	//auto generation
+	int tls_keysize;	//auto generation: 0/1 = 2048, 2 = 3072
 
 //Router options and info
 	char lan_ipaddr[16];
