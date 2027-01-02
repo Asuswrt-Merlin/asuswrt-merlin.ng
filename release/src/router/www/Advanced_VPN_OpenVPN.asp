@@ -627,14 +627,12 @@ function applyRule(){
 		document.openvpnTLSKeyForm.vpn_crt_server1_ca.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server1_crt.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server1_key.disabled = true;
-		document.openvpnTLSKeyForm.vpn_crt_server1_dh.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server1_crl.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server1_extra.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server1_static.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server2_ca.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server2_crt.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server2_key.disabled = true;
-		document.openvpnTLSKeyForm.vpn_crt_server2_dh.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server2_crl.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server2_static.disabled = true;
 		document.openvpnTLSKeyForm.vpn_crt_server2_extra.disabled = true;
@@ -1031,7 +1029,6 @@ function updateCRTValue(){
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_ca.value = vpn_crt_server1_ca[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_crt.value = vpn_crt_server1_crt[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_key.value = vpn_crt_server1_key[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
-					document.openvpnTLSKeyForm.edit_vpn_crt_server_dh.value = vpn_crt_server1_dh[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_crl.value = vpn_crt_server1_crl[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_static.value = vpn_crt_server1_static[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_extra.value = vpn_crt_server1_extra[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
@@ -1039,7 +1036,6 @@ function updateCRTValue(){
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_ca.value = vpn_crt_server2_ca[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_crt.value = vpn_crt_server2_crt[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_key.value = vpn_crt_server2_key[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
-					document.openvpnTLSKeyForm.edit_vpn_crt_server_dh.value = vpn_crt_server2_dh[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_crl.value = vpn_crt_server2_crl[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_static.value = vpn_crt_server2_static[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
 					document.openvpnTLSKeyForm.edit_vpn_crt_server_extra.value = vpn_crt_server2_extra[0].replace(/&#10/g, "\n").replace(/&#13/g, "\r");
@@ -1176,7 +1172,6 @@ function save_keys() {
 		document.openvpnTLSKeyForm.vpn_crt_server1_ca.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_ca.value;
 		document.openvpnTLSKeyForm.vpn_crt_server1_crt.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_crt.value;
 		document.openvpnTLSKeyForm.vpn_crt_server1_key.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_key.value;
-		document.openvpnTLSKeyForm.vpn_crt_server1_dh.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_dh.value;
 		document.openvpnTLSKeyForm.vpn_crt_server1_crl.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_crl.value;
 		document.openvpnTLSKeyForm.vpn_crt_server1_static.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_static.value;
 		document.openvpnTLSKeyForm.vpn_crt_server1_extra.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_extra.value;
@@ -1184,14 +1179,12 @@ function save_keys() {
 		document.openvpnTLSKeyForm.vpn_crt_server1_ca.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server1_crt.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server1_key.disabled = false;
-		document.openvpnTLSKeyForm.vpn_crt_server1_dh.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server1_crl.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server1_extra.disabled = false;
 	} else {
 		document.openvpnTLSKeyForm.vpn_crt_server2_ca.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_ca.value;
 		document.openvpnTLSKeyForm.vpn_crt_server2_crt.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_crt.value;
 		document.openvpnTLSKeyForm.vpn_crt_server2_key.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_key.value;
-		document.openvpnTLSKeyForm.vpn_crt_server2_dh.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_dh.value;
 		document.openvpnTLSKeyForm.vpn_crt_server2_crl.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_crl.value;
 		document.openvpnTLSKeyForm.vpn_crt_server2_static.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_static.value;
 		document.openvpnTLSKeyForm.vpn_crt_server2_extra.value = document.openvpnTLSKeyForm.edit_vpn_crt_server_extra.value;
@@ -1199,7 +1192,6 @@ function save_keys() {
 		document.openvpnTLSKeyForm.vpn_crt_server2_ca.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server2_crt.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server2_key.disabled = false;
-		document.openvpnTLSKeyForm.vpn_crt_server2_dh.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server2_crl.disabled = false;
 		document.openvpnTLSKeyForm.vpn_crt_server2_extra.disabled = false;
 	}
@@ -1310,7 +1302,6 @@ function renewCert() {
 		"vpn_crt_server1_ca" : "",
 		"vpn_crt_server1_crt" : "",
 		"vpn_crt_server1_key" : "",
-		"vpn_crt_server1_dh" : "",
 		"vpn_crt_server1_crl" : "",
 		"vpn_crt_server1_extra" : "",
 		"rc_service": "restart_vpnserver1",
@@ -1319,7 +1310,6 @@ function renewCert() {
 		"vpn_crt_server2_ca" : "",
 		"vpn_crt_server2_crt" : "",
 		"vpn_crt_server2_key" : "",
-		"vpn_crt_server2_dh" : "",
 		"vpn_crt_server2_crl" : "",
 		"vpn_crt_server2_extra" : "",
 		"rc_service": "restart_vpnserver2",
@@ -1457,13 +1447,11 @@ function handle_ipv6_submit_settings(){
 		<input type="hidden" name="vpn_crt_server1_ca" value="" disabled>
 		<input type="hidden" name="vpn_crt_server1_crt" value="" disabled>
 		<input type="hidden" name="vpn_crt_server1_key" value="" disabled>
-		<input type="hidden" name="vpn_crt_server1_dh" value="" disabled>
 		<input type="hidden" name="vpn_crt_server1_crl" value="" disabled>
 		<input type="hidden" name="vpn_crt_server1_extra" value="" disabled>
 		<input type="hidden" name="vpn_crt_server2_ca" value="" disabled>
 		<input type="hidden" name="vpn_crt_server2_crt" value="" disabled>
 		<input type="hidden" name="vpn_crt_server2_key" value="" disabled>
-		<input type="hidden" name="vpn_crt_server2_dh" value="" disabled>
 		<input type="hidden" name="vpn_crt_server2_crl" value="" disabled>
 		<input type="hidden" name="vpn_crt_server2_extra" value="" disabled>
 		<input type="hidden" name="vpn_crt_server1_static" value="" disabled>
@@ -1507,12 +1495,6 @@ function handle_ipv6_submit_settings(){
 									<th><#vpn_openvpn_KC_SK#></th>
 									<td>
 										<textarea rows="8" class="textarea_ssh_table textarea_ssh_font" id="edit_vpn_crt_server_key" spellcheck="false" name="edit_vpn_crt_server_key" cols="65" maxlength="7999"></textarea>
-									</td>
-								</tr>
-								<tr id="edit_tls4">
-									<th><#vpn_openvpn_KC_DH#><br><br><i>(Enter "none" to disable)</i></th>
-									<td>
-										<textarea rows="8" class="textarea_ssh_table textarea_ssh_font" id="edit_vpn_crt_server_dh" spellcheck="false" name="edit_vpn_crt_server_dh" cols="65" maxlength="7999"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls5">
